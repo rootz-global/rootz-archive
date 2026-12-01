@@ -7,6 +7,9 @@ so your AI can search everything you've worked on together.**
 
 Website: https://archive.rootz.global · 2-minute video: https://www.youtube.com/watch?v=jvaAA72Ubjk
 
+Why keep your sessions: [The Context of Record](https://rootz.global/context-of-record?src=gh-archive), a Rootz Labs
+white paper and 2-minute video on keeping your own record and putting it to work in every AI task.
+
 ## Install
 
 **Use is subject to the [Rootz Archive Use Licence](LICENSE.md). By installing you accept it.**
