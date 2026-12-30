@@ -13,68 +13,127 @@ import * as zlib from "zlib";
 
 // src/search.ts
 import * as path from "path";
+var SCHEMA = "v3-talk-tools";
+var TALK_WEIGHT = 1;
+var TOOLS_WEIGHT = 0.2;
+var SNIPPET_TOKENS = 40;
 var SearchIndex = class {
-  constructor(archiveDb, dataDir, v6) {
+  constructor(archiveDb, dataDir, v6, raw = () => null) {
     this.archiveDb = archiveDb;
     this.v6 = v6;
+    this.raw = raw;
     this.db = new Database(path.join(dataDir, "search.db"));
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("busy_timeout = 10000");
+    this.db.exec("CREATE TABLE IF NOT EXISTS search_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    const have = this.db.prepare("SELECT v FROM search_meta WHERE k = 'schema'").get()?.v;
+    if (have !== SCHEMA) {
+      this.db.exec("DROP TABLE IF EXISTS msg_fts; DROP TABLE IF EXISTS synced_sessions;");
+    }
     this.db.exec(`
       CREATE VIRTUAL TABLE IF NOT EXISTS msg_fts USING fts5(
-        content, session_id UNINDEXED, project UNINDEXED, role UNINDEXED, ts UNINDEXED,
+        talk, tools, session_id UNINDEXED, project UNINDEXED, role UNINDEXED, ts UNINDEXED,
         kind UNINDEXED, model UNINDEXED, tokenize = 'porter unicode61'
       );
       CREATE TABLE IF NOT EXISTS synced_sessions (session_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
     `);
+    if (have !== SCHEMA) {
+      const ins = this.db.prepare("INSERT INTO msg_fts (talk, tools, session_id, project, role, ts, kind, model) VALUES (?, '', ?, ?, 'summary', ?, 'summary', ?)");
+      const proj = this.archiveDb.prepare("SELECT project_slug FROM session_metadata WHERE session_id = ?");
+      for (const x of this.sessionSummaries()) {
+        ins.run(x.text, x.sessionId, proj.get(x.sessionId)?.project_slug ?? "", x.createdAt, x.model);
+      }
+      this.db.prepare("INSERT OR REPLACE INTO search_meta (k, v) VALUES ('schema', ?)").run(SCHEMA);
+    }
   }
   db;
   close() {
     this.db.close();
   }
-  /** Bring the index in step with archives.db. Returns sessions rebuilt. */
-  sync() {
+  /**
+   * Bring the index in step with archives.db, newest sessions first. With `budgetMs`, stop once the time is used
+   * and report what is left (`pending`): a search must not wait 80 s while an upgrade rebuilds the whole index
+   * (measured on Steven's Mac, 1,900 sessions). The background capture calls it without a budget and finishes.
+   */
+  sync(opts = {}) {
     const t0 = Date.now();
     const current = this.archiveDb.prepare(`
       SELECT p.session_id AS s,
              'v2:' || COUNT(*) || ':' || MAX(p.rowid) || ':' || COALESCE(SUM(LENGTH(p.content)), 0) || ':' || COALESCE(MAX(p.timestamp), 0)
                || ':' || COALESCE((SELECT GROUP_CONCAT(c.content_hash, ',') FROM transcript_chunks c WHERE c.session_id = p.session_id), '') AS f
-      FROM parsed_messages p GROUP BY p.session_id
+      FROM parsed_messages p GROUP BY p.session_id ORDER BY MAX(p.timestamp) DESC
     `).all();
     const known = new Map(this.db.prepare("SELECT session_id, fingerprint FROM synced_sessions").all().map((x) => [x.session_id, x.fingerprint]));
     const projectOf = this.archiveDb.prepare("SELECT project_slug FROM session_metadata WHERE session_id = ?");
     const msgs = this.archiveDb.prepare("SELECT content, role, MIN(timestamp) AS timestamp FROM parsed_messages WHERE session_id = ? GROUP BY role, content, timestamp");
     const del = this.db.prepare("DELETE FROM msg_fts WHERE session_id = ? AND kind = 'message'");
-    const ins = this.db.prepare("INSERT INTO msg_fts (content, session_id, project, role, ts, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    const ins = this.db.prepare("INSERT INTO msg_fts (talk, tools, session_id, project, role, ts, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     const mark = this.db.prepare("INSERT OR REPLACE INTO synced_sessions (session_id, fingerprint) VALUES (?, ?)");
     let rebuilt = 0;
     let indexed = 0;
-    const tx = this.db.transaction((rows) => {
-      for (const c of rows) {
-        if (known.get(c.s) === c.f) continue;
-        del.run(c.s);
-        const project = projectOf.get(c.s)?.project_slug ?? "";
-        for (const m of msgs.iterate(c.s)) {
-          if (!m.content) continue;
-          ins.run(m.content, c.s, project, m.role, m.timestamp, "message", null);
+    const stale = current.filter((c) => known.get(c.s) !== c.f);
+    const one = this.db.transaction((c) => {
+      del.run(c.s);
+      const project = projectOf.get(c.s)?.project_slug ?? "";
+      let raw = null;
+      try {
+        raw = this.raw(c.s);
+      } catch {
+        raw = null;
+      }
+      const split = raw ? splitTranscript(raw) : [];
+      if (split.length > 0) {
+        for (const m of split) {
+          ins.run(m.talk, m.tools, c.s, project, m.role, m.timestamp, "message", null);
           indexed++;
         }
-        mark.run(c.s, c.f);
-        rebuilt++;
+      } else {
+        for (const m of msgs.iterate(c.s)) {
+          if (!m.content) continue;
+          const { talk, injected } = liftReminders(m.content);
+          ins.run(talk, injected, c.s, project, m.role, m.timestamp, "message", null);
+          indexed++;
+        }
       }
+      mark.run(c.s, c.f);
+      rebuilt++;
     });
-    tx(current);
-    return { sessionsRebuilt: rebuilt, messagesIndexed: indexed, ms: Date.now() - t0 };
+    for (const c of stale) {
+      if (opts.budgetMs !== void 0 && Date.now() - t0 > opts.budgetMs) break;
+      one(c);
+    }
+    return { sessionsRebuilt: rebuilt, messagesIndexed: indexed, ms: Date.now() - t0, pending: stale.length - rebuilt };
   }
   /**
-   * Ranked search. Plain words are ANDed and stemmed; "quoted phrases" stay phrases.
-   * User text is tokenised here and every token quoted, so FTS5 syntax in a query cannot error or inject.
+   * Ranked search. Filler words are dropped; all remaining words are tried first (AND, stemmed), and if that
+   * finds fewer than `limit`, any of them (OR) fills the rest, ranked by BM25. "Quoted phrases" stay phrases
+   * and are always required. User text is tokenised here and every token quoted, so FTS5 syntax in a query
+   * cannot error or inject.
    */
   search(query, opts = {}) {
-    const match = toMatchExpression(query);
-    if (!match) return [];
+    const limit = opts.limit ?? 10;
+    const all = toMatchExpression(query);
+    if (!all) return [];
+    const out = this.ranked(all, opts, limit);
+    const separateWords = query.replace(/"[^"]*"/g, " ").split(/\s+/).filter((w) => w && !STOPWORDS.has(w.toLowerCase())).length;
+    if (out.length < limit && separateWords >= 2) {
+      const any = toMatchExpression(query, "any");
+      if (any && any !== all) {
+        const have = new Set(out.map((h) => `${h.sessionId}|${h.snippet}`));
+        for (const h of this.ranked(any, opts, limit)) {
+          if (out.length >= limit) break;
+          if (!have.has(`${h.sessionId}|${h.snippet}`)) {
+            out.push({ ...h, partial: true });
+            have.add(`${h.sessionId}|${h.snippet}`);
+          }
+        }
+      }
+    }
+    return out;
+  }
+  ranked(match, opts, limit) {
     const where = ["msg_fts MATCH ?"];
-    const params = [match];
+    const params = [opts.role && opts.role !== "summary" ? `{talk} : (${match})` : match];
     if (opts.projectSlug) {
       where.push("project = ?");
       params.push(opts.projectSlug);
@@ -87,11 +146,12 @@ var SearchIndex = class {
       where.push("kind = ?");
       params.push(opts.kind);
     }
-    const limit = opts.limit ?? 10;
     params.push(limit * 5);
     const rows = this.db.prepare(`
       SELECT session_id, project, role, ts, kind, model,
-             snippet(msg_fts, 0, '\xAB', '\xBB', ' \u2026 ', 24) AS snip, bm25(msg_fts) AS score
+             snippet(msg_fts, 0, '\xAB', '\xBB', ' \u2026 ', ${SNIPPET_TOKENS}) AS talk_snip,
+             snippet(msg_fts, 1, '\xAB', '\xBB', ' \u2026 ', ${SNIPPET_TOKENS}) AS tool_snip,
+             bm25(msg_fts, ${TALK_WEIGHT}, ${TOOLS_WEIGHT}) AS score
       FROM msg_fts WHERE ${where.join(" AND ")}
       ORDER BY score LIMIT ?
     `).all(...params);
@@ -99,21 +159,23 @@ var SearchIndex = class {
     const seen = /* @__PURE__ */ new Set();
     return rows.map((r) => {
       const ageDays = r.ts ? Math.max(0, (now - r.ts) / 864e5) : 365;
-      return { r, rank: -r.score * (1 + 0.5 / (1 + ageDays / 30)) };
-    }).sort((a, b) => b.rank - a.rank).filter(({ r }) => {
-      const k = `${r.session_id}|${r.snip}`;
+      const inTalk = r.talk_snip.includes("\xAB");
+      return { r, inTalk, snip: inTalk ? r.talk_snip : `[tool] ${r.tool_snip}`, rank: -r.score * (1 + 0.5 / (1 + ageDays / 30)) };
+    }).sort((a, b) => b.rank - a.rank).filter(({ r, snip }) => {
+      const k = `${r.session_id}|${snip}`;
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
-    }).slice(0, limit).map(({ r, rank }) => ({
+    }).slice(0, limit).map(({ r, rank, snip, inTalk }) => ({
       sessionId: r.session_id,
       projectSlug: r.project,
       role: r.role,
       timestamp: r.ts,
-      snippet: r.snip,
+      snippet: snip,
       score: rank,
       kind: r.kind,
-      ...r.model ? { model: r.model } : {}
+      ...r.model ? { model: r.model } : {},
+      ...inTalk ? {} : { inTools: true }
     }));
   }
   /** Sessions with no summary yet (or none from `model`), longest first: the most value per summary. */
@@ -169,7 +231,7 @@ ${body}`;
       keyDecisions: [],
       sessionIds: [s.sessionId]
     });
-    this.db.prepare("INSERT INTO msg_fts (content, session_id, project, role, ts, kind, model) VALUES (?, ?, ?, ?, ?, ?, ?)").run(text, s.sessionId, meta?.projectSlug ?? "", "summary", createdAt, "summary", model);
+    this.db.prepare("INSERT INTO msg_fts (talk, tools, session_id, project, role, ts, kind, model) VALUES (?, '', ?, ?, ?, ?, ?, ?)").run(text, s.sessionId, meta?.projectSlug ?? "", "summary", createdAt, "summary", model);
     return { sessionId: s.sessionId, model, createdAt, text, sourceMessages: s.sourceMessages };
   }
   summaries(sessionId) {
@@ -184,17 +246,84 @@ ${body}`;
     };
   }
 };
-function toMatchExpression(q) {
-  const parts = [];
+var STOPWORDS = new Set("a an and are as at be been but by can could did do does for from had has have how i if in into is it its me my of on or our ours so than that the their them then there these they this those to us was we were what when where which who whom whose why will with would you your about any some all just also did tell show find give get know remember recall said say says talk talked discuss discussed".split(" "));
+function toMatchExpression(q, mode = "all") {
+  const phrases = [];
+  const words = [];
   const re = /"([^"]+)"|(\S+)/g;
   let m;
   while (m = re.exec(q)) {
     const raw = (m[1] ?? m[2]).replace(/"/g, "");
     const tokens = raw.split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
     if (tokens.length === 0) continue;
-    parts.push(m[1] ? `"${tokens.join(" ")}"` : tokens.map((t) => `"${t}"`).join(" "));
+    if (m[1]) phrases.push(`"${tokens.join(" ")}"`);
+    else words.push(...tokens);
   }
-  return parts.join(" ");
+  const kept = words.filter((w) => !STOPWORDS.has(w.toLowerCase()));
+  const use = [...new Set((kept.length > 0 || phrases.length > 0 ? kept : words).map((w) => `"${w}"`))];
+  if (mode === "any" && use.length > 1) {
+    const anyWord = `(${use.join(" OR ")})`;
+    return phrases.length ? `${phrases.join(" ")} ${anyWord}` : anyWord;
+  }
+  return [...phrases, ...use].join(" ");
+}
+var REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
+function liftReminders(text) {
+  const injected = [];
+  const talk = text.replace(REMINDER, (x) => {
+    injected.push(x.slice(17, -18));
+    return " ";
+  }).trim();
+  return { talk, injected: injected.join("\n") };
+}
+var MAX_TOOL_TEXT = 4e3;
+function splitTranscript(jsonl) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim() || seen.has(line)) continue;
+    seen.add(line);
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const msg = e.message;
+    if (!msg || msg.role !== "user" && msg.role !== "assistant") continue;
+    const talk = [];
+    const tools = [];
+    const addText = (t2) => {
+      const r = liftReminders(t2);
+      if (r.talk) (e.isMeta ? tools : talk).push(r.talk);
+      if (r.injected) tools.push(r.injected);
+    };
+    if (typeof msg.content === "string") addText(msg.content);
+    else if (Array.isArray(msg.content)) {
+      for (const b of msg.content) {
+        if (!b || typeof b !== "object") continue;
+        if (b.type === "text" && typeof b.text === "string") addText(b.text);
+        else if (b.type === "tool_use") {
+          const parts = [String(b.name ?? "tool")];
+          if (b.input && typeof b.input === "object") {
+            for (const v of Object.values(b.input)) if (typeof v === "string") parts.push(v.slice(0, MAX_TOOL_TEXT));
+          }
+          tools.push(parts.join(" "));
+        } else if (b.type === "tool_result") {
+          const c = b.content;
+          const t2 = typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => x && typeof x.text === "string" ? x.text : "").join("\n") : "";
+          if (t2) tools.push(liftReminders(t2.slice(0, MAX_TOOL_TEXT)).talk);
+        }
+      }
+    }
+    const t = talk.join("\n").trim();
+    const u = tools.join("\n").trim();
+    if (!t && !u) continue;
+    const role = msg.role === "user" ? t ? "human" : "tool" : "assistant";
+    const ts = typeof e.timestamp === "string" ? Date.parse(e.timestamp) : NaN;
+    out.push({ role, talk: t, tools: u, timestamp: Number.isFinite(ts) ? ts : null });
+  }
+  return out;
 }
 
 // src/archive.ts
@@ -220,10 +349,31 @@ var LocalArchive = class _LocalArchive {
   constructor(db, dataDir) {
     this.dataDir = dataDir;
     this.db = db;
-    this.search = new SearchIndex(this.sql, dataDir, db);
+    this.search = new SearchIndex(this.sql, dataDir, db, (sid) => this.rawJsonl(sid));
   }
   db;
   search;
+  /**
+   * The session's original JSONL, for the search index: the archived raw chunks if every chunk kept its raw
+   * bytes, else the live file in ~/.claude/projects, else null (the index then falls back to parsed text).
+   */
+  rawJsonl(sessionId) {
+    const chunks = this.sql.prepare(
+      "SELECT compressed_content FROM transcript_chunks WHERE session_id = ? ORDER BY chunk_index ASC"
+    ).all(sessionId);
+    if (chunks.length > 0 && chunks.every((c) => c.compressed_content)) {
+      try {
+        return chunks.map((c) => zlib.gunzipSync(Buffer.from(c.compressed_content, "base64")).toString("utf-8")).join("\n");
+      } catch {
+      }
+    }
+    const live = findSourceFile(sessionId);
+    try {
+      return live ? fs.readFileSync(live, "utf-8") : null;
+    } catch {
+      return null;
+    }
+  }
   static async open(dataDir = defaultDataDir()) {
     fs.mkdirSync(dataDir, { recursive: true, mode: 448 });
     const db = new ArchiveDatabase(dataDir);
@@ -421,7 +571,7 @@ function notAcceptedMessage(surface = process.env.ROOTZ_ARCHIVE_SURFACE) {
 var NOT_ACCEPTED_MESSAGE = notAcceptedMessage("plugin");
 
 // src/version.ts
-var SERVER_VERSION = "0.8.1";
+var SERVER_VERSION = "0.9.0";
 var MIN_NODE = "22.13";
 function nodeOk(v = process.versions.node) {
   const [maj, min] = v.split(".").map(Number);

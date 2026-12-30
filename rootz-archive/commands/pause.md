@@ -1,7 +1,11 @@
 ---
 description: Pause Rootz Archive capture (search keeps working)
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" pause)
 ---
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" pause`
+First, run this exact command with the Bash tool. Claude Code will ask the user to approve it; don't change it:
 
-Tell the user in one sentence what the line above says.
+```
+node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" pause
+```
+
+Then use its output as "the output" below.
+Tell the user in one sentence what the output says.

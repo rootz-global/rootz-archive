@@ -18,6 +18,15 @@ computer:
 
 It never reads your Claude Code settings, credentials or caches.
 
+**From 0.9, also any folder you declared** in `~/.rootz-archive/sources.json`, usually with Claude's help through
+`/rootz-archive:import`. Claude writes that file only after you approve the plan. Archive reads those folders and never
+changes them. Some files are always left out, whatever the file says:
+- `.env*` files, keys and certificates, SSH keys;
+- password-manager files and browser cookie and login stores;
+- `.ssh`, `.gnupg`, `.aws`, `.git` and `node_modules` folders.
+A declared folder may not be your home folder, a disk root, or a folder that holds `~/.claude` or `~/.rootz-archive`.
+To see first what would be kept, without copying anything, run `archive.mjs sources check`.
+
 These files can contain anything you or Claude wrote, **including personal data, other people's data, or secrets you
 pasted into a conversation**. Rootz Archive copies them exactly as they are.
 
@@ -32,6 +41,8 @@ pasted into a conversation**. Rootz Archive copies them exactly as they are.
 - `~/.rootz-archive/vault/heartbeat.json`, `last-verify.json`, `state.json`: when it last captured and checked your
   archive, and which version of each file it last saved.
 - `~/.rootz-archive/settings.json`: your pause setting and the projects you excluded.
+- `~/.rootz-archive/sources.json`: the extra folders you chose to keep (0.9). Copies of them go in the same vault, each
+  recorded with the name you gave the folder.
 - `~/.rootz-archive/bin/archive-free-mcp.mjs`: a small launcher so other AI tools on your computer can search the archive.
 - `~/.rootz-archive/recall.jsonl`: each time your AI reads from the archive, the tool's name and the time. Never what
   was asked or what came back. It feeds the dashboard's Recall count.

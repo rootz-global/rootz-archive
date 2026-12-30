@@ -1,7 +1,7 @@
 {
   "name": "rootz-archive",
   "description": "Lets Claude search every Claude Code conversation you've had, and every file it edited, kept as exact copies on your own computer. Each copy carries a receipt signed by your computer, so a conversation you share can be checked byte for byte. Free for individual users. No account.",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "author": {
     "name": "Rootz Corp",
     "url": "https://rootz.global"

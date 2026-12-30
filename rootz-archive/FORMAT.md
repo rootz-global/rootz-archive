@@ -25,7 +25,9 @@ A manifest record (`scheme: "rootz-archive-vault/1"`):
   `base`, which was `baseSize` bytes long. To rebuild a version, concatenate the blobs along the `base` chain.
 - **Integrity check:** rebuild the version, then confirm its length equals `size` and its SHA-256 equals `sha256`.
 
-`path` is relative to `~/.claude` (the Claude Code folder). Settings, credentials and caches are never captured.
+`path` is relative to the source's root. For `source: "claude-code"` that is `~/.claude` (settings, credentials and
+caches are never captured). For a declared source (§7), `source` is its name, `kind` is its declared kind, and `path`
+is relative to its `root`.
 
 ## 2. Search index: `~/.rootz-desktop/` (Windows: `%APPDATA%\.rootz-desktop\`)
 | File | Format |
@@ -58,6 +60,32 @@ One HTML file with no network access (its Content-Security-Policy is `default-sr
 (escaped text, not covered by the receipt), the exact conversation file as base64 in
 `<script type="application/octet-stream" id="rootz-covered">`, and the receipt as JSON in
 `<script type="application/json" id="rootz-receipt">`. Its two buttons save those two files for the verifier.
+
+## 7. Declared sources: `~/.rootz-archive/sources.json` (0.9+)
+```json
+{"sources": [
+  {"name": "chatgpt-export-2026-03", "root": "/path/to/Downloads/chatgpt-export",
+   "include": ["**/*.json"], "exclude": [], "kind": "conversation-export",
+   "format": "chatgpt-export/v1", "note": "ChatGPT data export, March 2026"}
+]}
+```
+- **Fields:**
+  - `name`: `^[a-z0-9][a-z0-9-]{0,62}$`, unique, never `claude-code`.
+  - `kind`: one of `conversation-export`, `document`, `notes`, `backup`, `log`, `other`.
+  - `include` / `exclude`: patterns. `*` matches within a folder, `**` across folders, `?` one character. A pattern
+    without `/` matches the file name at any depth. Without `include`, everything is included.
+- **Never captured:**
+  - an entry with any problem (`archive.mjs sources check` lists them);
+  - credential-like files and folders;
+  - symbolic links.
+- **Capture:** each version of each file is stored exactly like a Claude Code file. It gets a manifest record with
+  `source` set to the name, and a capture receipt.
+- **Receipts:** the shared receipt format has a fixed list of kinds, so an imported version's receipt says
+  `capture_kind: "other"` and `source: "<name>"`.
+  - A receipt proves when the bytes were **captured into Archive**, not when or where they were first made.
+  - The file's own modification time is kept, as the file's claim.
+- **Search:** imported files are kept and verifiable from the first capture. They become searchable when Archive learns
+  their format.
 
 ## Deleting your archive
 On Windows, `~` below is `%USERPROFILE%` for `.rootz-archive`, and `.rootz-desktop` is in `%APPDATA%`.

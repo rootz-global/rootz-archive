@@ -8,6 +8,7 @@ import * as os from "os";
 import * as path from "path";
 import * as zlib from "zlib";
 var MANIFEST_VERSION = 1;
+var isClaudeCode = (r) => !r.source || r.source === "claude-code";
 function defaultVaultDir() {
   return process.env.ROOTZ_VAULT_DIR || path.join(os.homedir(), ".rootz-archive", "vault");
 }
@@ -40,7 +41,7 @@ function tightenPermissions(dir) {
     } catch {
     }
   };
-  const walk2 = (d) => {
+  const walk = (d) => {
     fix(d, 448);
     let entries;
     try {
@@ -50,14 +51,14 @@ function tightenPermissions(dir) {
     }
     for (const e of entries) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) walk2(p);
+      if (e.isDirectory()) walk(p);
       else if (e.isFile()) fix(p, 384);
     }
   };
-  walk2(dir);
+  walk(dir);
 }
 var sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
-function* walk(dir) {
+function* walkFiles(dir) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -66,7 +67,7 @@ function* walk(dir) {
   }
   for (const e of entries) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) yield* walk(p);
+    if (e.isDirectory()) yield* walkFiles(p);
     else if (e.isFile()) yield p;
   }
 }
@@ -120,7 +121,7 @@ function snapshot(sources, vault = defaultVaultDir(), now = () => /* @__PURE__ *
   const manifest = fs.openSync(path.join(vault, "manifest.jsonl"), "a", 384);
   try {
     for (const src of sources) {
-      for (const abs of walk(src.root)) {
+      for (const abs of walkFiles(src.root)) {
         const rel = path.relative(src.root, abs);
         const kind = src.classify(rel);
         if (!kind) continue;
@@ -244,7 +245,7 @@ function health(vault = defaultVaultDir(), now = Date.now(), staleAfterMs = 30 *
   const details = [];
   const hb = readJson(path.join(vault, "heartbeat.json"));
   const vm = readJson(path.join(vault, "last-verify.json"));
-  const recs = fs.existsSync(path.join(vault, "manifest.jsonl")) ? readManifest(vault) : [];
+  const recs = (fs.existsSync(path.join(vault, "manifest.jsonl")) ? readManifest(vault) : []).filter(isClaudeCode);
   const conversations = new Set(recs.filter((r) => r.kind === "transcript").map((r) => r.path)).size;
   const subagents = new Set(recs.filter((r) => r.kind === "subagent-transcript").map((r) => r.path)).size;
   const files = new Set(recs.filter((r) => r.kind === "file-history").map((r) => r.path)).size;
@@ -264,13 +265,15 @@ function health(vault = defaultVaultDir(), now = Date.now(), staleAfterMs = 30 *
   if (age > staleAfterMs) {
     return { state: "amber", headline: `Not captured for ${ago(age).replace(" ago", "")}: the background capture has not run.`, details };
   }
-  return { state: "green", headline: `Captured \xB7 last capture ${ago(age)}`, details };
+  return { state: "green", headline: `Captured \xB7 last capture ${ago(age)}`, details, conversations };
 }
 
 export {
+  isClaudeCode,
   defaultVaultDir,
   claudeCodeSource,
   tightenPermissions,
+  walkFiles,
   readManifest,
   snapshot,
   reconstruct,

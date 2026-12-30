@@ -1,10 +1,14 @@
 ---
 description: Share this project's latest conversation with a capture receipt (one file on this computer)
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" share --here)
 ---
-!`node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" share --here`
+First, run this exact command with the Bash tool. Claude Code will ask the user to approve it; don't change it:
 
-Tell the user, in plain sentences, what the lines above say: the ONE file to send (give its full path), and that the
+```
+node "${CLAUDE_PLUGIN_ROOT}/dist/archive.mjs" share --here
+```
+
+Then use its output as "the output" below.
+Tell the user, in plain sentences, what the output says: the ONE file to send (give its full path), and that the
 recipient opens it and checks it at receipts.rootz.global/verify in their browser with nothing uploaded. If "Authorized
 by" will show as unavailable, say so in one sentence and pass on the line about Rootz Receipts as it is, without selling. Then show them
 EVERY item of the "BEFORE YOU SEND IT" list, as a short list, possible secrets first: the shared file holds context they

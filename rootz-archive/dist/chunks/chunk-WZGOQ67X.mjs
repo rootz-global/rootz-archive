@@ -2,9 +2,10 @@
 import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);
 import {
   defaultVaultDir,
+  isClaudeCode,
   readManifest,
   reconstruct
-} from "./chunk-3UZSOSYW.mjs";
+} from "./chunk-T47AN4GV.mjs";
 import {
   __commonJS,
   __require,
@@ -924,13 +925,18 @@ var digestOfHex = (hex) => {
   return "sha256:" + Buffer.from(hex, "hex").toString("base64url");
 };
 var CAPTURE_KINDS = ["transcript", "subagent-transcript", "tool-result", "memory", "file-history", "prompt-history", "other"];
+function captureKindFor(rec) {
+  if (CAPTURE_KINDS.includes(rec.kind)) return rec.kind;
+  if (rec.source !== "claude-code") return "other";
+  throw new Error(`unknown capture kind: ${rec.kind}`);
+}
 function captureEvent(rec, salts) {
-  if (!CAPTURE_KINDS.includes(rec.kind)) throw new Error(`unknown capture kind: ${rec.kind}`);
+  const capture_kind = captureKindFor(rec);
   return {
     type: "capture",
     capture_scheme: rec.scheme,
     source: rec.source,
-    capture_kind: rec.kind,
+    capture_kind,
     body: { sha256: digestOfHex(rec.sha256), bytes: rec.size },
     base: rec.base ? { sha256: digestOfHex(rec.base), bytes: rec.baseSize } : null,
     private: {
@@ -1016,7 +1022,7 @@ function ownerOnlyWindows(target, dir = false) {
 // src/receipt-log.ts
 var archiveHome = () => process.env.ROOTZ_ARCHIVE_HOME || path3.join(os.homedir(), ".rootz-archive");
 var logIdFor = (key) => `archive-device-${key.kid.slice(0, 24)}`;
-var recKey = (r) => `${r.path ?? "*"}\0${r.sha256}`;
+var recKey = (r) => `${r.source && r.source !== "claude-code" ? `${r.source}:` : ""}${r.path ?? "*"}\0${r.sha256}`;
 function readJsonl(file) {
   if (!fs2.existsSync(file)) return [];
   const out = [];
@@ -1070,7 +1076,7 @@ async function openReceiptLog(key, home = archiveHome()) {
     const map = /* @__PURE__ */ new Map();
     for (const m of readJsonl(appendedFile)) if (!map.has(recKey(m))) map.set(recKey(m), m.index);
     const keys = { keys: [key.publishedJwk()] };
-    const indexOf = (rec) => map.get(recKey(rec)) ?? map.get(recKey({ sha256: rec.sha256 }));
+    const indexOf = (rec) => map.get(recKey(rec)) ?? (!rec.source || rec.source === "claude-code" ? map.get(recKey({ sha256: rec.sha256 })) : void 0);
     return {
       log,
       dir,
@@ -1082,7 +1088,7 @@ async function openReceiptLog(key, home = archiveHome()) {
         for (const rec of records) {
           if (indexOf(rec) !== void 0) continue;
           const [index] = await log.append([rec]);
-          fs2.appendFileSync(appendedFile, JSON.stringify({ sha256: rec.sha256, path: rec.path, index }) + "\n", { mode: 384 });
+          fs2.appendFileSync(appendedFile, JSON.stringify({ sha256: rec.sha256, path: rec.path, ...rec.source && rec.source !== "claude-code" ? { source: rec.source } : {}, index }) + "\n", { mode: 384 });
           map.set(recKey(rec), index);
           n++;
         }
@@ -1461,7 +1467,7 @@ function inventoryMarkdown(inv, jsonlName) {
 var archiveHome3 = () => process.env.ROOTZ_ARCHIVE_HOME || path6.join(os3.homedir(), ".rootz-archive");
 var sid2 = (rec) => path6.basename(rec.path, ".jsonl");
 function findSession(records, which, projectSlug) {
-  const t = records.filter((r) => r.kind === "transcript");
+  const t = records.filter((r) => r.kind === "transcript" && isClaudeCode(r));
   const pool = which === "latest" ? projectSlug ? t.filter((r) => r.path.startsWith(`projects/${projectSlug}/`)) : t : t.filter((r) => sid2(r) === which);
   return pool.length ? pool[pool.length - 1] : null;
 }

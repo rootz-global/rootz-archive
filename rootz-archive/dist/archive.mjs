@@ -5,7 +5,7 @@ import {
   receiptCoverage,
   recordCaptures,
   shareSession
-} from "./chunks/chunk-PZOBTOIA.mjs";
+} from "./chunks/chunk-WZGOQ67X.mjs";
 import {
   LICENCE_VERSION,
   LocalArchive,
@@ -19,56 +19,87 @@ import {
   projectSlug,
   readSettings,
   writeSettings
-} from "./chunks/chunk-SBAFHDF6.mjs";
+} from "./chunks/chunk-6HL3TRQA.mjs";
 import {
   claudeCodeSource,
   defaultVaultDir,
   health,
+  isClaudeCode,
   keptAfterDeletion,
   readManifest,
   snapshot,
   tightenPermissions,
   verify,
+  walkFiles,
   writeHeartbeat,
   writeVerifyMark
-} from "./chunks/chunk-3UZSOSYW.mjs";
+} from "./chunks/chunk-T47AN4GV.mjs";
 import "./chunks/chunk-E6VJ2V3Q.mjs";
 import "./chunks/chunk-4TWFJUN4.mjs";
 
 // src/archive-cli.ts
 import { spawn } from "child_process";
-import * as fs3 from "fs";
-import * as path3 from "path";
+import * as fs5 from "fs";
+import * as path5 from "path";
 
 // src/dashboard.ts
+import * as fs2 from "fs";
+import * as os2 from "os";
+import * as path2 from "path";
+
+// src/feedback.ts
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
+var FEEDBACK_ADDRESS = "github.com/rootz-global/rootz-archive/discussions";
+var ASK_AFTER_DAYS = 7;
+var home = () => process.env.ROOTZ_ARCHIVE_HOME || path.join(os.homedir(), ".rootz-archive");
+var file = () => path.join(home(), "feedback-asked.json");
+function feedbackAsked() {
+  return fs.existsSync(file());
+}
+function feedbackLine(acceptedAt, conversations, now = Date.now(), record = true) {
+  if (!acceptedAt || feedbackAsked() || conversations < 1) return null;
+  const days = Math.floor((now - Date.parse(acceptedAt)) / 864e5);
+  if (!(days >= ASK_AFTER_DAYS)) return null;
+  if (record) {
+    try {
+      fs.mkdirSync(home(), { recursive: true, mode: 448 });
+      fs.writeFileSync(file(), JSON.stringify({ at: new Date(now).toISOString() }) + "\n", { mode: 384 });
+    } catch {
+      return null;
+    }
+  }
+  const n = conversations.toLocaleString("en-US");
+  return `You have had Rootz Archive for ${days} days and it keeps ${n} conversation${conversations === 1 ? "" : "s"} for you. How is it going? Tell us what works and what does not at https://${FEEDBACK_ADDRESS} (asked once; Archive sends nothing).`;
+}
+
+// src/dashboard.ts
 function vaultTotals(vault2) {
-  const recs = fs.existsSync(path.join(vault2, "manifest.jsonl")) ? readManifest(vault2) : [];
+  const recs = fs2.existsSync(path2.join(vault2, "manifest.jsonl")) ? readManifest(vault2) : [];
   const latest = /* @__PURE__ */ new Map();
   for (const r of recs) latest.set(`${r.source}:${r.path}`, r);
-  const count = (kind) => new Set(recs.filter((r) => r.kind === kind).map((r) => r.path)).size;
+  const count = (kind) => new Set(recs.filter((r) => r.kind === kind && isClaudeCode(r)).map((r) => r.path)).size;
   let bytesOnDisk = 0;
   const walk = (d) => {
     let es = [];
     try {
-      es = fs.readdirSync(d, { withFileTypes: true });
+      es = fs2.readdirSync(d, { withFileTypes: true });
     } catch {
       return;
     }
     for (const e of es) {
-      const p = path.join(d, e.name);
+      const p = path2.join(d, e.name);
       if (e.isDirectory()) walk(p);
       else if (e.isFile()) {
         try {
-          bytesOnDisk += fs.statSync(p).size;
+          bytesOnDisk += fs2.statSync(p).size;
         } catch {
         }
       }
     }
   };
-  walk(path.join(vault2, "blobs"));
+  walk(path2.join(vault2, "blobs"));
   return {
     conversations: count("transcript"),
     subagentConversations: count("subagent-transcript"),
@@ -78,9 +109,9 @@ function vaultTotals(vault2) {
   };
 }
 function recallCounts(archiveHome, now = Date.now()) {
-  const p = path.join(archiveHome, "recall.jsonl");
-  if (!fs.existsSync(p)) return null;
-  const at = fs.readFileSync(p, "utf-8").split("\n").filter(Boolean).map((l) => {
+  const p = path2.join(archiveHome, "recall.jsonl");
+  if (!fs2.existsSync(p)) return null;
+  const at = fs2.readFileSync(p, "utf-8").split("\n").filter(Boolean).map((l) => {
     try {
       return Date.parse(JSON.parse(l).at);
     } catch {
@@ -165,30 +196,32 @@ header p { margin: 0; color: var(--muted); }
 .tile p.big { color: var(--text); }
 .tile.red .big, .tile.red b { color: var(--red); }
 code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+p.ask { margin-top: 24px; text-align: center; }
 footer { margin-top: 24px; color: var(--muted); font-size: 13px; text-align: center; }
 </style></head>
 <body><main>
 <header><h1>Rootz Archive</h1><p>Your AI conversations, kept on this computer (${esc(d.host)}).</p></header>
 <div class="grid">${tiles}</div>
+<p class="ask">How is Rootz Archive working for you? Tell us at ${esc(FEEDBACK_ADDRESS)} (copy the address into your browser; this page sends nothing).</p>
 <footer>Generated on this computer at ${esc(d.generatedAt.replace("T", " ").slice(0, 16))} UTC \xB7 Rootz Archive ${esc(d.version)} \xB7 nothing sent to Rootz</footer>
 </main></body></html>
 `;
 }
-function writeDashboard(html, archiveHome = process.env.ROOTZ_ARCHIVE_HOME || path.join(os.homedir(), ".rootz-archive")) {
-  fs.mkdirSync(archiveHome, { recursive: true, mode: 448 });
-  const file = path.join(archiveHome, "dashboard.html");
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(tmp, html, { mode: 384 });
-  fs.renameSync(tmp, file);
-  return file;
+function writeDashboard(html, archiveHome = process.env.ROOTZ_ARCHIVE_HOME || path2.join(os2.homedir(), ".rootz-archive")) {
+  fs2.mkdirSync(archiveHome, { recursive: true, mode: 448 });
+  const file2 = path2.join(archiveHome, "dashboard.html");
+  const tmp = `${file2}.tmp-${process.pid}`;
+  fs2.writeFileSync(tmp, html, { mode: 384 });
+  fs2.renameSync(tmp, file2);
+  return file2;
 }
 
 // src/launcher.ts
-import * as fs2 from "fs";
-import * as os2 from "os";
-import * as path2 from "path";
+import * as fs3 from "fs";
+import * as os3 from "os";
+import * as path3 from "path";
 import { pathToFileURL } from "url";
-var launcherPath = () => path2.join(process.env.ROOTZ_ARCHIVE_HOME || path2.join(os2.homedir(), ".rootz-archive"), "bin", "archive-free-mcp.mjs");
+var launcherPath = () => path3.join(process.env.ROOTZ_ARCHIVE_HOME || path3.join(os3.homedir(), ".rootz-archive"), "bin", "archive-free-mcp.mjs");
 function launcherSource(serverPath, version) {
   return [
     "#!/usr/bin/env node",
@@ -200,23 +233,232 @@ function launcherSource(serverPath, version) {
   ].join("\n");
 }
 function refreshLauncher(serverPath, version) {
-  if (!fs2.existsSync(serverPath)) return null;
-  const file = launcherPath();
+  if (!fs3.existsSync(serverPath)) return null;
+  const file2 = launcherPath();
   const src = launcherSource(serverPath, version);
   try {
-    if (fs2.readFileSync(file, "utf-8") === src) return file;
+    if (fs3.readFileSync(file2, "utf-8") === src) return file2;
   } catch {
   }
-  fs2.mkdirSync(path2.dirname(file), { recursive: true, mode: 448 });
-  const tmp = `${file}.tmp-${process.pid}`;
-  fs2.writeFileSync(tmp, src, { mode: 448 });
-  fs2.renameSync(tmp, file);
-  return file;
+  fs3.mkdirSync(path3.dirname(file2), { recursive: true, mode: 448 });
+  const tmp = `${file2}.tmp-${process.pid}`;
+  fs3.writeFileSync(tmp, src, { mode: 448 });
+  fs3.renameSync(tmp, file2);
+  return file2;
 }
 
 // src/archive-cli.ts
 import { fileURLToPath } from "url";
-import * as os3 from "os";
+import * as os5 from "os";
+
+// src/sources.ts
+import * as fs4 from "fs";
+import * as os4 from "os";
+import * as path4 from "path";
+var SOURCE_KINDS = ["conversation-export", "document", "notes", "backup", "log", "other"];
+var NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
+var archiveHomeDir = () => process.env.ROOTZ_ARCHIVE_HOME || path4.join(os4.homedir(), ".rootz-archive");
+var sourcesFile = (home2 = archiveHomeDir()) => path4.join(home2, "sources.json");
+function globToRegExp(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        i++;
+        if (glob[i + 1] === "/") {
+          i++;
+          re += "(?:.*/)?";
+        } else re += ".*";
+      } else re += "[^/]*";
+    } else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+function matchesGlob(rel, glob) {
+  const r = rel.split(path4.sep).join("/");
+  const g = glob.replace(/^\.\//, "");
+  return g.includes("/") ? globToRegExp(g).test(r) : globToRegExp(g).test(r.split("/").pop() ?? r);
+}
+var EXCLUDED_DIRS = /* @__PURE__ */ new Set([
+  ".ssh",
+  ".gnupg",
+  ".aws",
+  ".azure",
+  ".kube",
+  ".docker",
+  ".password-store",
+  "node_modules",
+  ".git",
+  "Keychains",
+  "keychains",
+  "Cookies",
+  "Local Storage",
+  "Session Storage",
+  "IndexedDB"
+]);
+var EXCLUDED_FILES = [
+  /^\.env(\..*)?$/i,
+  /\.pem$/i,
+  /\.key$/i,
+  /\.p12$/i,
+  /\.pfx$/i,
+  /\.jks$/i,
+  /\.keystore$/i,
+  /\.kdbx?$/i,
+  /\.keychain(-db)?$/i,
+  /^id_(rsa|dsa|ecdsa|ed25519)(\..*)?$/i,
+  /^\.netrc$/i,
+  /^\.npmrc$/i,
+  /^\.pypirc$/i,
+  /^credentials(\.json)?$/i,
+  /^Cookies(-journal)?$/,
+  /^Login Data(-journal)?$/,
+  /^Web Data(-journal)?$/,
+  /^cookies\.sqlite$/i,
+  /^logins\.json$/i,
+  /^key[34]\.db$/i
+];
+function hardExcludeReason(rel) {
+  const parts = rel.split(path4.sep).join("/").split("/");
+  for (const d of parts.slice(0, -1)) if (EXCLUDED_DIRS.has(d)) return `folder ${d}`;
+  const base = parts[parts.length - 1];
+  for (const re of EXCLUDED_FILES) if (re.test(base)) return "credential-like file";
+  return null;
+}
+var inside = (child, parent) => {
+  const rel = path4.relative(parent, child);
+  return rel === "" || !rel.startsWith("..") && !path4.isAbsolute(rel);
+};
+var real = (p) => {
+  try {
+    return fs4.realpathSync(p);
+  } catch {
+    return path4.resolve(p);
+  }
+};
+function validateSource(s, ctx = {}) {
+  const home2 = real(ctx.home ?? os4.homedir());
+  const archiveHome = real(ctx.archiveHome ?? archiveHomeDir());
+  const claudeDir = real(ctx.claudeDir ?? path4.join(os4.homedir(), ".claude"));
+  const e = [];
+  if (!s || typeof s !== "object" || Array.isArray(s)) return ["is not an object"];
+  const o = s;
+  if (typeof o.name !== "string" || !NAME_RE.test(o.name)) e.push("name must be lowercase letters, digits and dashes (1\u201363, starting with a letter or digit)");
+  else if (o.name === "claude-code") e.push('name "claude-code" is reserved');
+  if (typeof o.kind !== "string" || !SOURCE_KINDS.includes(o.kind)) e.push(`kind must be one of ${SOURCE_KINDS.join(", ")}`);
+  for (const k of ["include", "exclude"]) {
+    if (o[k] !== void 0 && (!Array.isArray(o[k]) || !o[k].every((x) => typeof x === "string" && x.length > 0 && x.length <= 300))) e.push(`${k} must be a list of patterns`);
+  }
+  for (const k of ["format", "note"]) if (o[k] !== void 0 && (typeof o[k] !== "string" || o[k].length > 300)) e.push(`${k} must be text (300 characters or fewer)`);
+  if (typeof o.root !== "string" || !path4.isAbsolute(o.root)) {
+    e.push("root must be an absolute folder path");
+    return e;
+  }
+  let st = null;
+  try {
+    st = fs4.statSync(o.root);
+  } catch {
+  }
+  if (!st) {
+    e.push("root does not exist");
+    return e;
+  }
+  if (!st.isDirectory()) {
+    e.push("root is not a folder");
+    return e;
+  }
+  const root = real(o.root);
+  if (path4.parse(root).root === root) e.push("root may not be a filesystem root");
+  else if (root === home2) e.push("root may not be your whole home folder; choose the folder that holds the material");
+  else if (inside(home2, root)) e.push("root may not contain your home folder");
+  if (inside(root, archiveHome) || inside(archiveHome, root)) e.push("root may not be inside, or contain, the Rootz Archive folder");
+  if (inside(root, claudeDir) || inside(claudeDir, root)) e.push("root may not be inside, or contain, the Claude Code folder (Archive already captures it)");
+  return e;
+}
+function readSources(home2 = archiveHomeDir(), ctx = {}) {
+  const file2 = sourcesFile(home2);
+  const out2 = { file: file2, exists: fs4.existsSync(file2), valid: [], errors: [] };
+  if (!out2.exists) return out2;
+  let doc;
+  try {
+    doc = JSON.parse(fs4.readFileSync(file2, "utf-8"));
+  } catch (e) {
+    out2.errors.push(`sources.json is not valid JSON: ${e.message}`);
+    return out2;
+  }
+  const list = doc?.sources;
+  if (!Array.isArray(list)) {
+    out2.errors.push('sources.json must be {"sources": [ ... ]}');
+    return out2;
+  }
+  const seen = /* @__PURE__ */ new Set();
+  list.forEach((s, i) => {
+    const label = typeof s?.name === "string" ? `"${s.name}"` : `entry ${i + 1}`;
+    const errs = validateSource(s, { ...ctx, archiveHome: home2 });
+    const name = s?.name;
+    if (name && seen.has(name)) errs.push("name is used twice");
+    if (name) seen.add(name);
+    if (errs.length) out2.errors.push(...errs.map((x) => `${label}: ${x}`));
+    else out2.valid.push(s);
+  });
+  return out2;
+}
+function takes(decl, rel) {
+  if (hardExcludeReason(rel)) return false;
+  const inc = decl.include?.length ? decl.include : ["**"];
+  if (!inc.some((g) => matchesGlob(rel, g))) return false;
+  return !(decl.exclude ?? []).some((g) => matchesGlob(rel, g));
+}
+function declaredSource(decl) {
+  return { name: decl.name, root: decl.root, classify: (rel) => takes(decl, rel) ? decl.kind : null };
+}
+function declaredSources(home2 = archiveHomeDir()) {
+  return readSources(home2).valid.map(declaredSource);
+}
+function dryRun(decl) {
+  const r = { name: decl.name, root: decl.root, kind: decl.kind, files: 0, bytes: 0, excludedByPattern: 0, hardExcluded: [], hardExcludedCount: 0 };
+  for (const abs of walkFiles(decl.root)) {
+    const rel = path4.relative(decl.root, abs).split(path4.sep).join("/");
+    const why = hardExcludeReason(rel);
+    if (why) {
+      r.hardExcludedCount++;
+      if (r.hardExcluded.length < 20) r.hardExcluded.push({ path: rel, reason: why });
+      continue;
+    }
+    if (!takes(decl, rel)) {
+      r.excludedByPattern++;
+      continue;
+    }
+    r.files++;
+    try {
+      r.bytes += fs4.statSync(abs).size;
+    } catch {
+    }
+  }
+  return r;
+}
+function sourceSummaries(vault2, declared) {
+  const recs = fs4.existsSync(path4.join(vault2, "manifest.jsonl")) ? readManifest(vault2) : [];
+  const by = /* @__PURE__ */ new Map();
+  for (const d of declared) by.set(d.name, { name: d.name, declared: true, kind: d.kind, files: 0, versions: 0, bytes: 0, paths: /* @__PURE__ */ new Set() });
+  for (const r of recs) {
+    if (r.source === "claude-code") continue;
+    let s = by.get(r.source);
+    if (!s) {
+      s = { name: r.source, declared: false, kind: r.kind, files: 0, versions: 0, bytes: 0, paths: /* @__PURE__ */ new Set() };
+      by.set(r.source, s);
+    }
+    s.versions++;
+    s.paths.add(r.path);
+    s.bytes += r.base ? r.size - r.baseSize : r.size;
+  }
+  return [...by.values()].map(({ paths, ...s }) => ({ ...s, files: paths.size }));
+}
+var fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(2)} GB`;
+
+// src/archive-cli.ts
 process.removeAllListeners("warning");
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && /SQLite/i.test(w.message)) return;
@@ -230,7 +472,7 @@ var vault = defaultVaultDir();
 var isHook = process.argv.includes("--hook");
 function tightenArchiveHome() {
   try {
-    tightenPermissions(process.env.ROOTZ_ARCHIVE_HOME || path3.join(os3.homedir(), ".rootz-archive"));
+    tightenPermissions(process.env.ROOTZ_ARCHIVE_HOME || path5.join(os5.homedir(), ".rootz-archive"));
   } catch {
   }
 }
@@ -246,7 +488,12 @@ async function capture() {
   tightenArchiveHome();
   const st = readSettings();
   if (st.paused) return { paused: true };
-  const r = snapshot([claudeCodeSource(void 0, st.excludeProjects)], vault);
+  let declared = [];
+  try {
+    declared = declaredSources();
+  } catch {
+  }
+  const r = snapshot([claudeCodeSource(void 0, st.excludeProjects), ...declared], vault);
   if (r.errors.includes("another snapshot is running")) return { skipped: true };
   const archive = await LocalArchive.open(defaultDataDir());
   try {
@@ -255,7 +502,7 @@ async function capture() {
     writeHeartbeat(vault, r);
     const vm = (() => {
       try {
-        return JSON.parse(fs3.readFileSync(path3.join(vault, "last-verify.json"), "utf-8"));
+        return JSON.parse(fs5.readFileSync(path5.join(vault, "last-verify.json"), "utf-8"));
       } catch {
         return null;
       }
@@ -283,6 +530,10 @@ function keptLine() {
 function backgroundCapture() {
   const child = spawn(process.execPath, [process.argv[1], "capture", "--hook"], { detached: true, stdio: "ignore" });
   child.unref();
+}
+var ARCHIVE_CONTEXT = "Rootz Archive keeps this user's own past Claude Code conversations on this computer: their people, companies, deals, decisions, projects, addresses and numbers. When a question touches their own work or the people they work with, search it first with the Rootz Archive search_conversations tool (2-4 distinctive words, e.g. a name or product), before searching the web or asking the user, and read a session with get_full_transcript when a snippet is not enough. Say when an answer comes from the archive and from which date.";
+function forClaude() {
+  return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: ARCHIVE_CONTEXT } };
 }
 async function main() {
   if (!nodeOk()) {
@@ -327,10 +578,54 @@ async function main() {
       out(JSON.stringify(readSettings()));
       return;
     }
+    case "import-guide": {
+      const guide = path5.join(path5.dirname(fileURLToPath(import.meta.url)), "..", "IMPORT.md");
+      const rs = readSources();
+      out(fs5.existsSync(guide) ? fs5.readFileSync(guide, "utf-8") : `IMPORT.md not found next to the plugin (${guide}).`);
+      out(`
+---
+sources.json path on this computer: ${rs.file} (${rs.exists ? `exists: ${rs.valid.length} valid source(s)${rs.errors.length ? `, ${rs.errors.length} problem(s)` : ""}` : "not created yet"})`);
+      out(`Licence accepted: ${acceptance() ? "yes" : "NO: capture will not run until the user types /rootz-archive:accept"}`);
+      return;
+    }
+    case "sources": {
+      const rs = readSources();
+      if (process.argv[3] === "check") {
+        if (!rs.exists) {
+          out(`No sources declared. The file would be ${rs.file} (see IMPORT.md).`);
+          return;
+        }
+        const lines2 = [`Checking ${rs.file} (nothing is written):`];
+        for (const d of rs.valid) {
+          const dr = dryRun(d);
+          lines2.push(`  OK  ${d.name} (${d.kind}${d.format ? `, ${d.format}` : ""}): would keep ${dr.files.toLocaleString("en-US")} file(s), ${fmtBytes(dr.bytes)}, from ${d.root}`);
+          if (dr.excludedByPattern) lines2.push(`      ${dr.excludedByPattern.toLocaleString("en-US")} file(s) left out by your include/exclude patterns`);
+          if (dr.hardExcludedCount) {
+            lines2.push(`      ${dr.hardExcludedCount.toLocaleString("en-US")} file(s) ALWAYS left out (credentials and similar):`);
+            for (const h of dr.hardExcluded) lines2.push(`        - ${h.path} (${h.reason})`);
+            if (dr.hardExcludedCount > dr.hardExcluded.length) lines2.push(`        \u2026 and ${dr.hardExcludedCount - dr.hardExcluded.length} more`);
+          }
+        }
+        for (const e of rs.errors) lines2.push(`  NOT CAPTURED  ${e}`);
+        out(lines2.join("\n"));
+        process.exitCode = rs.errors.length ? 1 : 0;
+        return;
+      }
+      const sums = sourceSummaries(vault, rs.valid);
+      if (!sums.length && !rs.errors.length) {
+        out("No sources declared besides Claude Code. To bring in what you already keep, use /rootz-archive:import.");
+        return;
+      }
+      const lines = ["Sources besides Claude Code:"];
+      for (const x of sums) lines.push(`  ${x.name} (${x.kind})${x.declared ? "" : " \u2014 no longer declared; the copies already made are kept"}: ${x.files.toLocaleString("en-US")} file(s), ${x.versions.toLocaleString("en-US")} saved version(s), ${fmtBytes(x.bytes)} stored`);
+      for (const e of rs.errors) lines.push(`  NOT CAPTURED  ${e}`);
+      out(lines.join("\n"));
+      return;
+    }
   }
   if (cmd === "session-start" && acceptance()) {
     try {
-      refreshLauncher(path3.join(path3.dirname(fileURLToPath(import.meta.url)), "server.mjs"), SERVER_VERSION);
+      refreshLauncher(path5.join(path5.dirname(fileURLToPath(import.meta.url)), "server.mjs"), SERVER_VERSION);
     } catch {
     }
   }
@@ -346,7 +641,7 @@ async function main() {
     case "capture-soon": {
       if (readSettings().paused) return;
       try {
-        const hb = JSON.parse(fs3.readFileSync(path3.join(vault, "heartbeat.json"), "utf-8"));
+        const hb = JSON.parse(fs5.readFileSync(path5.join(vault, "heartbeat.json"), "utf-8"));
         if (Date.now() - Date.parse(hb.at) < 12e4) return;
       } catch {
       }
@@ -370,7 +665,7 @@ async function main() {
     }
     case "session-start": {
       if (readSettings().paused) {
-        out(JSON.stringify({ systemMessage: "\u23F8 Rootz Archive capture is paused (your choice). Resume with /rootz-archive:resume." }));
+        out(JSON.stringify({ systemMessage: "\u23F8 Rootz Archive capture is paused (your choice). Resume with /rootz-archive:resume.", ...forClaude() }));
         return;
       }
       const h = health(vault);
@@ -378,7 +673,15 @@ async function main() {
       if (firstRun || h.state !== "green") backgroundCapture();
       const icon = { green: "\u{1F7E2}", amber: "\u{1F7E0}", red: "\u{1F534}" }[h.state];
       const line = firstRun ? '\u{1F7E2} Rootz Archive is setting up: keeping an exact copy of your Claude Code conversations on this computer. Ask Claude "is Rootz Archive working?" anytime.' : `${icon} Rootz Archive (this computer): ${h.headline}${h.state === "green" ? ` \xB7 ${h.details[0] ?? ""}${keptLine()}` : " \u2014 capture restarted."}`;
-      out(JSON.stringify({ systemMessage: line }));
+      let ask = null;
+      if (h.state === "green") {
+        try {
+          ask = feedbackLine(acceptance()?.acceptedAt, h.conversations ?? 0);
+        } catch {
+        }
+      }
+      out(JSON.stringify({ systemMessage: ask ? `${line}
+\u{1F4AC} ${ask}` : line, ...firstRun ? {} : forClaude() }));
       return;
     }
     case "health": {
@@ -388,6 +691,9 @@ async function main() {
         if (c.versions) h.details.push(`${c.withReceipt.toLocaleString("en-US")} of ${c.versions.toLocaleString("en-US")} captured versions have a capture receipt signed by this computer${c.lastSigned ? ` (last signed ${c.lastSigned}, this computer's clock)` : ""}.`);
         const k = keptAfterDeletion(vault);
         if (k) h.details.push(`${k.toLocaleString("en-US")} conversations are no longer in Claude Code's own folder; Archive kept them.`);
+        const rs = readSources();
+        for (const x of sourceSummaries(vault, rs.valid)) h.details.push(`Imported source ${x.name} (${x.kind})${x.declared ? "" : ", no longer declared"}: ${x.files.toLocaleString("en-US")} file(s), ${x.versions.toLocaleString("en-US")} saved version(s), kept as exact copies.`);
+        for (const e of rs.errors) h.details.push(`sources.json problem, not captured: ${e}`);
       } catch {
       }
       out(`[${h.state.toUpperCase()}] ${h.headline}
@@ -421,18 +727,18 @@ async function main() {
       return;
     }
     case "dashboard": {
-      const home = process.env.ROOTZ_ARCHIVE_HOME || path3.join(os3.homedir(), ".rootz-archive");
+      const home2 = process.env.ROOTZ_ARCHIVE_HOME || path5.join(os5.homedir(), ".rootz-archive");
       const v = vaultTotals(vault);
       const hb = (() => {
         try {
-          return JSON.parse(fs3.readFileSync(path3.join(vault, "heartbeat.json"), "utf-8"));
+          return JSON.parse(fs5.readFileSync(path5.join(vault, "heartbeat.json"), "utf-8"));
         } catch {
           return null;
         }
       })();
       const vm = (() => {
         try {
-          return JSON.parse(fs3.readFileSync(path3.join(vault, "last-verify.json"), "utf-8"));
+          return JSON.parse(fs5.readFileSync(path5.join(vault, "last-verify.json"), "utf-8"));
         } catch {
           return null;
         }
@@ -447,14 +753,14 @@ async function main() {
       } finally {
         archive.close();
       }
-      const file = writeDashboard(renderDashboard({
+      const file2 = writeDashboard(renderDashboard({
         generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-        host: os3.hostname(),
+        host: os5.hostname(),
         version: SERVER_VERSION,
         protected: { ...v, searchableConversations: stats.totalSessions, searchableMessages: stats.totalMessages, lastCapture: hb?.at ?? null },
         integrity: vm ? { ok: vm.ok, records: vm.records, failures: vm.failures, at: vm.at } : null,
         timeSpan: span,
-        recall: recallCounts(home),
+        recall: recallCounts(home2),
         summaries,
         keptAfterDeletion: (() => {
           try {
@@ -465,21 +771,21 @@ async function main() {
         })(),
         receipts: (() => {
           try {
-            return receiptCoverage(vault, home);
+            return receiptCoverage(vault, home2);
           } catch {
             return void 0;
           }
         })()
-      }), home);
+      }), home2);
       const openIt = !process.argv.includes("--no-open");
       if (openIt) {
-        const [c, a] = process.platform === "darwin" ? ["open", [file]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file]] : ["xdg-open", [file]];
+        const [c, a] = process.platform === "darwin" ? ["open", [file2]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", file2]] : ["xdg-open", [file2]];
         try {
           spawn(c, a, { detached: true, stdio: "ignore" }).unref();
         } catch {
         }
       }
-      out(`Rootz Archive dashboard written on this computer${openIt ? " and opened in your browser" : ""}: ${file}`);
+      out(`Rootz Archive dashboard written on this computer${openIt ? " and opened in your browser" : ""}: ${file2}`);
       return;
     }
     case "share": {
@@ -494,7 +800,7 @@ async function main() {
           transcript: async (id) => archive.getTranscript(id)
         });
         out(`Rootz Archive made a share with a capture receipt (conversation ${r.sessionId}, ${r.bytes.toLocaleString("en-US")} bytes), on this computer only.
-SEND THIS ONE FILE: ${path3.join(r.dir, r.shareFile)}
+SEND THIS ONE FILE: ${path5.join(r.dir, r.shareFile)}
 It holds the readable conversation, the exact conversation file and its receipt (${r.checkpointWhen === "capture" ? "signed by this computer when the conversation was captured" : "signed by this computer now"}). The recipient opens it and checks it at https://receipts.rootz.global/verify (in their browser; nothing is uploaded). The same files, unpacked, are in that folder.
 BEFORE YOU SEND IT: the file is the WHOLE transcript, including context you never saw in the chat:
 ` + r.contains.map((c) => `  - ${c}`).join("\n") + `
@@ -514,7 +820,7 @@ BEFORE YOU SEND IT: the file is the WHOLE transcript, including context you neve
     }
     default: {
       const usage = `Rootz Archive ${SERVER_VERSION}
-usage: archive.mjs accept | pause | resume | exclude [dir] | include [dir] | settings | capture [--json] | snapshot | session-start | health | verify | search <words> [--limit N] | transcript <id> | dashboard [--no-open] | share [<sessionId>|latest] [--here] | version
+usage: archive.mjs accept | pause | resume | exclude [dir] | include [dir] | settings | capture [--json] | snapshot | session-start | health | verify | search <words> [--limit N] | transcript <id> | dashboard [--no-open] | share [<sessionId>|latest] [--here] | sources [check] | import-guide | version
 `;
       if (cmd === "version" || cmd === "--version") {
         out(SERVER_VERSION);
@@ -539,3 +845,6 @@ main().catch((e) => {
     process.exitCode = 1;
   }
 });
+export {
+  ARCHIVE_CONTEXT
+};

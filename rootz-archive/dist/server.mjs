@@ -10,12 +10,13 @@ import {
   nodeOk,
   notAcceptedMessage,
   readSettings
-} from "./chunks/chunk-SBAFHDF6.mjs";
+} from "./chunks/chunk-6HL3TRQA.mjs";
 import {
   defaultVaultDir,
   health,
+  isClaudeCode,
   readManifest
-} from "./chunks/chunk-3UZSOSYW.mjs";
+} from "./chunks/chunk-T47AN4GV.mjs";
 import "./chunks/chunk-E6VJ2V3Q.mjs";
 import {
   McpServer,
@@ -57,7 +58,7 @@ function localSessionIds() {
   if (localIdsCache && localIdsCache.vault === vault && Date.now() - localIdsCache.at < 6e4) return localIdsCache.ids;
   const ids = /* @__PURE__ */ new Set();
   try {
-    for (const r of readManifest(vault)) if (r.kind === "transcript") ids.add(path.basename(r.path, ".jsonl"));
+    for (const r of readManifest(vault)) if (r.kind === "transcript" && isClaudeCode(r)) ids.add(path.basename(r.path, ".jsonl"));
   } catch {
   }
   localIdsCache = { vault, at: Date.now(), ids };
@@ -111,31 +112,37 @@ function createServer(source) {
     sessionNumber: external_exports.number().optional().describe("Session number from list_past_sessions output")
   };
   reg("search_conversations", {
-    description: TAG + 'Ranked full-text search across your archived AI conversations and their summaries. Local and offline. Words are stemmed and ANDed; use "quotes" for an exact phrase.',
+    description: TAG + `Search the user's own record: every past Claude Code conversation on this computer, with what they decided, built, sent and learned, and the people, companies, deals, places, numbers and addresses they worked with. Search here BEFORE searching the web or asking the user, whenever a question touches their own work or people: this record is theirs and newer than anything the web or your training holds. Local and offline. Best query: 2-4 distinctive words (a name, product, place or number), e.g. "Simmtronics LOI"; a whole question also works. Results matching every word come first, then partial matches. If a snippet is not enough, read the session with get_full_transcript.`,
     inputSchema: {
-      query: external_exports.string().describe('Words or "a phrase" to search for'),
+      query: external_exports.string().describe('2-4 distinctive words (names, products, places, numbers), or a question; "quotes" for an exact phrase'),
       role: external_exports.enum(["human", "assistant", "summary"]).optional(),
       projectSlug: external_exports.string().optional(),
       limit: external_exports.number().optional().describe("Max results (default 10)")
     }
   }, async ({ query, role, projectSlug, limit }) => {
-    archive.search.sync();
+    const sy = archive.search.sync({ budgetMs: 4e3 });
+    const rebuilding = sy.pending > 0 ? `
+
+(The search index is still being rebuilt: ${sy.pending.toLocaleString("en-US")} conversations to go, newest done first, so older ones may be missing. The background capture finishes it.)` : "";
     const hits = archive.search.search(query, { role, projectSlug, limit: limit || 10 });
     if (hits.length > 0) {
       const body2 = hits.map((h, i) => {
         const icon = h.kind === "summary" ? "\u{1F4DD}" : h.role === "human" ? "\u{1F464}" : "\u{1F916}";
-        const label = h.kind === "summary" ? `summary by ${h.model}` : h.role;
-        return `${i + 1}. ${icon} ${label}${h.timestamp ? ` \xB7 ${date(h.timestamp)}` : ""}${elsewhere(h.sessionId)}
+        const label = h.kind === "summary" ? `summary by ${h.model}` : h.role === "tool" ? "tool output" : h.role;
+        const notes = [h.partial ? "some of the words" : "", h.inTools && h.role !== "tool" ? "in a tool call" : ""].filter(Boolean).join(", ");
+        return `${i + 1}. ${icon} ${label}${h.timestamp ? ` \xB7 ${date(h.timestamp)}` : ""}${notes ? ` \xB7 ${notes}` : ""}${elsewhere(h.sessionId)}
    Session: ${h.sessionId}${h.projectSlug ? `
    Project: ${h.projectSlug}` : ""}
    ${h.snippet.replace(/\s+/g, " ")}`;
       }).join("\n\n");
       return text(`Found ${hits.length} ranked matches for "${query}" (best first):
 
-${body2}`);
+${body2}
+
+To read one in full: get_full_transcript with its Session id.${rebuilding}`);
     }
     const results = role === "summary" ? [] : await db.searchMessages(query, { role, projectSlug, limit: limit || 10 });
-    if (results.length === 0) return text(`No past conversations found matching "${query}".`);
+    if (results.length === 0) return text(`No past conversations found matching "${query}". Try fewer, more distinctive words (a name or product).${rebuilding}`);
     const body = results.map((m, i) => {
       const icon = m.role === "human" ? "\u{1F464}" : "\u{1F916}";
       const project = m.sessionMetadata?.projectSlug ? `
@@ -385,7 +392,7 @@ ${h.details.map((d) => `- ${d}`).join("\n")}`, h.state === "red");
   }, async (a) => {
     const id = resolveSessionId(a);
     if (!id) return text("Which conversation? Give a sessionId, or a sessionNumber from list_past_sessions.", true);
-    const { shareSession } = await import("./chunks/share-RR7D3N63.mjs");
+    const { shareSession } = await import("./chunks/share-H6GYUWK6.mjs");
     try {
       const r = await shareSession({ session: id, transcript: async (sid) => archive.getTranscript(sid) });
       return text(`Share ready, on this computer only. The ONE file to send: \`${r.dir}/${r.shareFile}\` (${r.bytes.toLocaleString("en-US")} bytes of conversation).
