@@ -3,7 +3,7 @@ import { createRequire as __cr } from 'module'; const require = __cr(import.meta
 import {
   ArchiveDatabase,
   Database
-} from "./chunk-E6VJ2V3Q.mjs";
+} from "./chunk-NRAD4Z3H.mjs";
 
 // src/archive.ts
 import * as fs from "fs";
@@ -571,7 +571,7 @@ function notAcceptedMessage(surface = process.env.ROOTZ_ARCHIVE_SURFACE) {
 var NOT_ACCEPTED_MESSAGE = notAcceptedMessage("plugin");
 
 // src/version.ts
-var SERVER_VERSION = "0.9.3";
+var SERVER_VERSION = "0.9.4";
 var MIN_NODE = "22.13";
 function nodeOk(v = process.versions.node) {
   const [maj, min] = v.split(".").map(Number);

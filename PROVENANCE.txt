@@ -1,9 +1,9 @@
-# Built from rootz-global/rootz-v6 (private) archive-free@5e841bd, apps/archive-local, plugin version 0.9.3.
-# Built 2027-01-02T03:59:35Z on Darwin with node v26.8.2.
+# Built from rootz-global/rootz-v6 (private) archive-free@527a04e, apps/archive-local, plugin version 0.9.4.
+# Built 2027-01-02T09:49:28Z on Darwin with node v26.8.2.
 # Verify every published file, from the REPO ROOT:  shasum -a 256 -c PROVENANCE.txt   (or: sha256sum -c PROVENANCE.txt)
 # (the 3 '#' header lines are reported as improperly formatted; all file lines must say OK)
 ed3fd5e3741494e611ab09656798a31fd84843b0beb65510a2d395fdd1a274be  rootz-archive/.claude-plugin/icon.png
-135bfb99a10d4d7eb06c1d91a4e75a58e1cd43b3b2e3bcdfad305f7ce4938f7a  rootz-archive/.claude-plugin/plugin.json
+508d67658c34c7358f4a922025dd27b40dab4feac532826c499a2c4d6b32bd3d  rootz-archive/.claude-plugin/plugin.json
 e8be6b81b638b3eaa2dd4f88d2508209e5c311d8d77a49aaa46229b0e35f1e1d  rootz-archive/.mcp.json
 1d6f33f2a75ae8cce13e541d35172e02e12007d60cb70bc9cb0e0f5c7ff01c13  rootz-archive/FORMAT.md
 04ea8e4b302932955f5e07fb8ca8b5e330c1ea57bf76da7db885fed569613b84  rootz-archive/IMPORT.md
@@ -22,28 +22,28 @@ f0c8e252aa351680e9c05cdd58d95a6996bc94189de63d934f12e975c4a7431c  rootz-archive/
 60220bf89ee8b8781e04e371760d3e31d7a117a32ab244811dd50f6a7ce6f543  rootz-archive/commands/pause.md
 c9fdcf5e14ecb3dc349071fed31ab537fae0c1ad70e2287bf0eed714dc3b08ee  rootz-archive/commands/resume.md
 dd9a333b98b3302eee4d662331addf64d9302dfc0cd105508d09c60984aa00e9  rootz-archive/commands/share.md
-ba1175ede2c08f1d544bb17a9e1a750ac8080b4e92649389d2cc9c7f184d64d7  rootz-archive/dist/archive.mjs
-e0cb812e61b6b20f12210d0a78c6fdd4ddfe812474b74640fba7c30e41d4bcab  rootz-archive/dist/chunks/chunk-4F5DKZYP.mjs
+623f5189fdd54b9cee3f12745e6cc891f493c20c8e3cdd0b6d330add259de724  rootz-archive/dist/archive.mjs
 3c5e2c5cec98116e05b43dde4a37a97e707e527e125227967afd1f0a09c3832b  rootz-archive/dist/chunks/chunk-4TWFJUN4.mjs
 03448a07c7869fb8bc168149cc77660485cb2cd85128d3e173832ead810f7594  rootz-archive/dist/chunks/chunk-6HHM5DOQ.mjs
 76dfeea69ce3151cc363ca0104baad1a6080ee839302f3fcb36305fd0dc381be  rootz-archive/dist/chunks/chunk-6WKSUZX5.mjs
 70172c9e5608c45609086ee45b864f1d479ae4f3af177589844c37e7cf9dc3d2  rootz-archive/dist/chunks/chunk-7ZG3ZVHR.mjs
 f389ea048fe7abb61bbcd747d651728955c6e8df346e4e01ef902cfb1160d97d  rootz-archive/dist/chunks/chunk-C6QZG6NK.mjs
 a95b5db5438d3edd035234d86f748bb21c8d49d8feda84bb9f3aa56f3fc68c21  rootz-archive/dist/chunks/chunk-D7MPUVNR.mjs
-93d2ebc7fc8bdd964b947f9b49aca442b3cd63b64108cca52aa1eaf3a33de4dd  rootz-archive/dist/chunks/chunk-E6VJ2V3Q.mjs
-32b391ed7f4103970c21e1a70bb0f1a646c21330d60b7cb91a672dfc0a7df691  rootz-archive/dist/chunks/chunk-F5I33RUE.mjs
+1b1e026bb913f036675902a7cd9ca70909e6c280da419a1f1406572e3e36bae1  rootz-archive/dist/chunks/chunk-EZTKYVT7.mjs
 1b82c09777d245827e207e6ace93f09c4ac7c4bfc488830b456086a72f22a1d9  rootz-archive/dist/chunks/chunk-GUNFHMSR.mjs
 1a8ad7663b569fd39fd24e9d37232b41244cd9755d119efff4027b247abde5ca  rootz-archive/dist/chunks/chunk-LLO2TKLK.mjs
 0a308cb48f3e79b6e81d22f759c7b7c19c5f46c19e584955dd3a24952839a761  rootz-archive/dist/chunks/chunk-LTYG4QQZ.mjs
-7a2020807507577ced0ddd0b0bd84e1e124d183f549fbe55247b39ec3a150b6a  rootz-archive/dist/chunks/chunk-N5QK5FIU.mjs
-41d31181286ea987fb2604d573253c02d3486129cfc1598af2a1975efbba88a5  rootz-archive/dist/chunks/chunk-PMDUTFDN.mjs
+be795bdcbf37895ec598aac0798beec80d1c8d2f8822f2d626637e8d65b2f7b9  rootz-archive/dist/chunks/chunk-NRAD4Z3H.mjs
+5caf6aa72ee3e960b6c7aa6aa01d55e6188bfc10286f8edcfb25de894466cfcc  rootz-archive/dist/chunks/chunk-QAXY3IXL.mjs
+cc6bb24a81fff6a826d3ea986e56a63d012d8764dd7c564e9c6f454a9f07d0f6  rootz-archive/dist/chunks/chunk-UNNVASG5.mjs
+5f09904519e11cd4cb331de5a73393874173b67efe7e5be583fb08def8e85d80  rootz-archive/dist/chunks/chunk-VSWKCZHA.mjs
 cbf0a7a8cdba4e9b9f20e9beef8218a80276ca40505427f3c7c76ea5b93a4108  rootz-archive/dist/chunks/chunk-WOQEBM3Y.mjs
 5fdfbe5170b651dbda75f30d890ea04ce0e587137d73af97812084297d37a51c  rootz-archive/dist/chunks/chunk-Y4SQ3EGC.mjs
 25467eb8f4891009eca60805f5784e027110d30282a4f40a7c322c78e220bbe2  rootz-archive/dist/chunks/share-CR2VCUYD.mjs
-6b177817818bd6115cae654bec4ce1609504544cb26865cbbc03b4b00631432c  rootz-archive/dist/lib-ajv.mjs
-766a63854f977677c75f37dda1aa79e600e0af8f4e7e794415fc73287b6a0c1b  rootz-archive/dist/lib-db.mjs
-69be2caf23d25a028ce193ddb481e3a1eeb5f32c5c3cbe323cd2a71671bed45a  rootz-archive/dist/lib-fasturi.mjs
-aa9e3aed787506a028d20499c16394bd8251c2dfd4dd76e8cb4a8cbd018ea5cd  rootz-archive/dist/lib-mcp.mjs
+3091789d04f8d9edd544a035693874b272da0fc057bf1b632c6ad61e4e48bf06  rootz-archive/dist/lib-ajv.mjs
+64f770b2ac213cb53a6953cfc8e2f5bd34c00a5e189e9f95a3f0e67555bb4231  rootz-archive/dist/lib-db.mjs
+db922b61ac28a2f36536c9da1dba10718ed68e59511d801ef6f8719728994c43  rootz-archive/dist/lib-fasturi.mjs
+c5f6588f1c62ba5dc0eae4cd5c595c5ff81d878e5d0eed0eab46e25a727c34ca  rootz-archive/dist/lib-mcp.mjs
 22bf5a96455d8a3c3d14a74fdb05cc4fbf53bbd1ae51795802c54d8d53206726  rootz-archive/dist/lib-zod3.mjs
 97c309be573656ef624451f4a254d4ee844b1a93af50f3d63f6f4980575a7e42  rootz-archive/dist/lib-zod4.mjs
 0479efa29699e75dbaf4770cf830027ad7585a72c6fcc959d09512ffd95b2b69  rootz-archive/dist/lib-zod4core.mjs
@@ -51,5 +51,5 @@ dc96d03c816e4ff2ef5293f8b52c627317e82cc44e8e36a0d4d4ff1ea52784a7  rootz-archive/
 e1df870259da3173015b9115ebeab130d65d04ed4548d4748ccccfacf3102b3a  rootz-archive/dist/lib-zod4coreschemas.mjs
 9a6affe0cf0afd4504e38611704f7f31f59139871492943a351fd47e9b6fcdb2  rootz-archive/dist/lib-zod4locales.mjs
 a5fedfde9a7164f77beb021995adda29b5f328355ae02cbf522abdc8b0feb71c  rootz-archive/dist/lib-zod4locales2.mjs
-8d035821ae571c47c85d8716548fec1cfd5201ac43aeaf7fb1a5d6b0d5590b89  rootz-archive/dist/server.mjs
+140c52770ff008536dc081bab4ce57a4b4a584bd94890d444b1fa913fb27d756  rootz-archive/dist/server.mjs
 b9217f055b786f84a9f43eea6378912bed8691f74e2577a8e3901e78b2d3b9d3  rootz-archive/hooks/hooks.json

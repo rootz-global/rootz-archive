@@ -10,7 +10,7 @@ import {
   nodeOk,
   notAcceptedMessage,
   readSettings
-} from "./chunks/chunk-N5QK5FIU.mjs";
+} from "./chunks/chunk-VSWKCZHA.mjs";
 import {
   defaultVaultDir,
   health,
@@ -18,13 +18,13 @@ import {
   readManifest,
   runInProgress
 } from "./chunks/chunk-Y4SQ3EGC.mjs";
-import "./chunks/chunk-E6VJ2V3Q.mjs";
+import "./chunks/chunk-NRAD4Z3H.mjs";
 import {
   McpServer,
   StdioServerTransport
-} from "./chunks/chunk-F5I33RUE.mjs";
-import "./chunks/chunk-PMDUTFDN.mjs";
-import "./chunks/chunk-4F5DKZYP.mjs";
+} from "./chunks/chunk-EZTKYVT7.mjs";
+import "./chunks/chunk-UNNVASG5.mjs";
+import "./chunks/chunk-QAXY3IXL.mjs";
 import "./chunks/chunk-WOQEBM3Y.mjs";
 import {
   external_exports

@@ -2303,13 +2303,14 @@ ${val}`;
             continue;
           }
           const chunkId = `local-${sessionId}`;
+          const lineCount = rawContent.split("\n").filter((l) => l.trim()).length;
+          const zlib = __require("zlib");
+          const compressed = zlib.gzipSync(Buffer.from(rawContent, "utf8")).toString("base64");
+          const contentHash = crypto.createHash("sha256").update(rawContent).digest("hex");
           const indexTxn = this.db.transaction(() => {
             this.db.prepare("DELETE FROM parsed_messages WHERE chunk_id = ?").run(chunkId);
             this.db.prepare("DELETE FROM transcript_chunks WHERE id = ?").run(chunkId);
             const now2 = Date.now();
-            const lineCount = rawContent.split("\n").filter((l) => l.trim()).length;
-            const zlib = __require("zlib");
-            const compressed = zlib.gzipSync(Buffer.from(rawContent, "utf8")).toString("base64");
             this.db.prepare(`
               INSERT INTO transcript_chunks (
                 id, session_id, project_slug, chunk_index, total_chunks,
@@ -2323,11 +2324,7 @@ ${val}`;
               lineCount,
               fileSize,
               compressed.length,
-              // Hash the WHOLE transcript, not the first 10,000 chars. A hash over
-              // a prefix cannot detect a change past that prefix, so it silently
-              // stops being an integrity check on exactly the long sessions where
-              // one is worth having.
-              crypto.createHash("sha256").update(rawContent).digest("hex"),
+              contentHash,
               now2,
               compressed
             );

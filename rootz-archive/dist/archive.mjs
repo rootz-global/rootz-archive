@@ -19,7 +19,7 @@ import {
   projectSlug,
   readSettings,
   writeSettings
-} from "./chunks/chunk-N5QK5FIU.mjs";
+} from "./chunks/chunk-VSWKCZHA.mjs";
 import {
   acquireRunLock,
   claudeCodeSource,
@@ -35,7 +35,7 @@ import {
   writeHeartbeat,
   writeVerifyMark
 } from "./chunks/chunk-Y4SQ3EGC.mjs";
-import "./chunks/chunk-E6VJ2V3Q.mjs";
+import "./chunks/chunk-NRAD4Z3H.mjs";
 import "./chunks/chunk-4TWFJUN4.mjs";
 
 // src/archive-cli.ts

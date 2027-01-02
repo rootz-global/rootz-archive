@@ -2,7 +2,7 @@
 import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);
 import {
   require_fast_uri
-} from "./chunk-4F5DKZYP.mjs";
+} from "./chunk-QAXY3IXL.mjs";
 import {
   __commonJS
 } from "./chunk-4TWFJUN4.mjs";
