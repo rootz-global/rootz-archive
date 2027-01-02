@@ -5,7 +5,7 @@ import {
   isClaudeCode,
   readManifest,
   reconstruct
-} from "./chunk-T47AN4GV.mjs";
+} from "./chunk-Y4SQ3EGC.mjs";
 import {
   __commonJS,
   __require,
@@ -402,19 +402,19 @@ var require_sign_mcp = __commonJS({
       inclusionProof(seq, from = 0, to = this.entries.length) {
         const leaves = this.entries.slice(from, to).map((e) => e.leaf);
         let idx = seq - from;
-        const path7 = [];
+        const path8 = [];
         let level = leaves.slice();
         while (level.length > 1) {
           const next = [];
           for (let i = 0; i < level.length; i += 2) {
             const l = level[i], r = level[i + 1] || level[i];
-            if (i === idx || i + 1 === idx) path7.push({ sib: b64u(i === idx ? r : l), right: i === idx });
+            if (i === idx || i + 1 === idx) path8.push({ sib: b64u(i === idx ? r : l), right: i === idx });
             next.push(sha2562(Buffer.concat([l, r])));
           }
           idx = Math.floor(idx / 2);
           level = next;
         }
-        return path7;
+        return path8;
       }
       /**
        * Anchor a window on-chain: anchorFn(rootB64u, meta) should write one Note and return a tx ref.
@@ -469,7 +469,7 @@ var require_sign_mcp = __commonJS({
 import { createHash as createHash4 } from "crypto";
 import * as fs5 from "fs";
 import * as os3 from "os";
-import * as path6 from "path";
+import * as path7 from "path";
 
 // vendor/ask-orders/packages/envelope/src/index.ts
 import { createRequire as createRequire2 } from "node:module";
@@ -679,17 +679,17 @@ function verifyConsistency(m, n, rootM, rootN, proof) {
   if (!Number.isSafeInteger(m) || !Number.isSafeInteger(n) || m < 1 || m > n) return false;
   if (m === n) return proof.length === 0 && equal(rootM, rootN);
   if (proof.length === 0) return false;
-  const path7 = isPowerOfTwo(m) ? [rootM, ...proof] : [...proof];
+  const path8 = isPowerOfTwo(m) ? [rootM, ...proof] : [...proof];
   let fn = m - 1;
   let sn = n - 1;
   while ((fn & 1) === 1) {
     fn = Math.floor(fn / 2);
     sn = Math.floor(sn / 2);
   }
-  let fr = path7[0];
-  let sr = path7[0];
-  for (let i = 1; i < path7.length; i++) {
-    const c = path7[i];
+  let fr = path8[0];
+  let sr = path8[0];
+  for (let i = 1; i < path8.length; i++) {
+    const c = path8[i];
     if (sn === 0) return false;
     if ((fn & 1) === 1 || fn === sn) {
       fr = nodeHash(c, fr);
@@ -766,9 +766,9 @@ function memoryStore(logId) {
     }
   };
 }
-function fileStore(path7, logId) {
-  if (!existsSync(path7)) writeFileSync(path7, "", { flag: "wx" });
-  const data = readFileSync(path7);
+function fileStore(path8, logId) {
+  if (!existsSync(path8)) writeFileSync(path8, "", { flag: "wx" });
+  const data = readFileSync(path8);
   const offs = [], lens = [];
   let start = 0;
   for (let i = 0; i < data.length; i++) if (data[i] === 10) {
@@ -789,7 +789,7 @@ function fileStore(path7, logId) {
     async append(bytes) {
       const line = Buffer.from(bytes);
       if (line.includes(10)) throw new Error("fileStore: a leaf must not contain a newline");
-      appendFileSync(path7, Buffer.concat([line, Buffer.from("\n")]), { flag: "a" });
+      appendFileSync(path8, Buffer.concat([line, Buffer.from("\n")]), { flag: "a" });
       offs.push(end);
       lens.push(line.length);
       end += line.length + 1;
@@ -798,7 +798,7 @@ function fileStore(path7, logId) {
     async read(i) {
       const off = offs[i], len = lens[i];
       if (off === void 0 || len === void 0) throw new RangeError(`no leaf ${i}`);
-      fd ??= openSync(path7, "r");
+      fd ??= openSync(path8, "r");
       const buf = Buffer.alloc(len);
       readSync(fd, buf, 0, len, off);
       return buf;
@@ -992,15 +992,16 @@ async function captureReceipt(log, input) {
 // src/receipt-log.ts
 import * as fs2 from "fs";
 import * as os from "os";
-import * as path3 from "path";
+import * as path4 from "path";
 
 // src/winacl.ts
 import { execFileSync } from "child_process";
+import * as path3 from "path";
 var sid;
 function currentSid() {
   if (sid !== void 0) return sid;
   try {
-    const out = execFileSync("whoami", ["/user", "/fo", "csv", "/nh"], { encoding: "utf-8", windowsHide: true, timeout: 1e4 });
+    const out = execFileSync(path3.join(process.env.SystemRoot || "C:\\Windows", "System32", "whoami.exe"), ["/user", "/fo", "csv", "/nh"], { encoding: "utf-8", windowsHide: true, timeout: 1e4 });
     sid = (out.trim().split(",").pop() || "").replace(/"/g, "").trim() || null;
   } catch {
     sid = null;
@@ -1020,7 +1021,7 @@ function ownerOnlyWindows(target, dir = false) {
 }
 
 // src/receipt-log.ts
-var archiveHome = () => process.env.ROOTZ_ARCHIVE_HOME || path3.join(os.homedir(), ".rootz-archive");
+var archiveHome = () => process.env.ROOTZ_ARCHIVE_HOME || path4.join(os.homedir(), ".rootz-archive");
 var logIdFor = (key) => `archive-device-${key.kid.slice(0, 24)}`;
 var recKey = (r) => `${r.source && r.source !== "claude-code" ? `${r.source}:` : ""}${r.path ?? "*"}\0${r.sha256}`;
 function readJsonl(file) {
@@ -1036,7 +1037,7 @@ function readJsonl(file) {
   return out;
 }
 function lock(dir) {
-  const p = path3.join(dir, ".lock");
+  const p = path4.join(dir, ".lock");
   let fd;
   try {
     fd = fs2.openSync(p, "wx", 384);
@@ -1060,19 +1061,19 @@ function lock(dir) {
 }
 async function openReceiptLog(key, home = archiveHome()) {
   const logId = logIdFor(key);
-  const dir = path3.join(home, "receipts", logId);
+  const dir = path4.join(home, "receipts", logId);
   fs2.mkdirSync(dir, { recursive: true, mode: 448 });
   ownerOnlyWindows(dir, true);
   const unlock = lock(dir);
   try {
     for (const f of ["capture-log.jsonl", "openings.jsonl", "appended.jsonl", "checkpoints.jsonl"]) {
-      const fp = path3.join(dir, f);
+      const fp = path4.join(dir, f);
       if (!fs2.existsSync(fp)) fs2.writeFileSync(fp, "", { mode: 384 });
       if (process.platform !== "win32") fs2.chmodSync(fp, 384);
     }
     const log = await openDeviceLog({ dir, logId, signer: key.signer(), binding: key.binding });
-    const appendedFile = path3.join(dir, "appended.jsonl");
-    const cpFile = path3.join(dir, "checkpoints.jsonl");
+    const appendedFile = path4.join(dir, "appended.jsonl");
+    const cpFile = path4.join(dir, "checkpoints.jsonl");
     const map = /* @__PURE__ */ new Map();
     for (const m of readJsonl(appendedFile)) if (!map.has(recKey(m))) map.set(recKey(m), m.index);
     const keys = { keys: [key.publishedJwk()] };
@@ -1120,7 +1121,7 @@ async function openReceiptLog(key, home = archiveHome()) {
 }
 async function recordCaptures(opts) {
   const home = opts.home ?? archiveHome();
-  const records = fs2.existsSync(path3.join(opts.vault, "manifest.jsonl")) ? readManifest(opts.vault) : [];
+  const records = fs2.existsSync(path4.join(opts.vault, "manifest.jsonl")) ? readManifest(opts.vault) : [];
   if (!records.length) return { appended: 0, treeSize: 0, checkpointAt: null };
   const ol = await openReceiptLog(opts.key(), home);
   try {
@@ -1128,18 +1129,18 @@ async function recordCaptures(opts) {
     let checkpointAt = null;
     if (appended) checkpointAt = (await ol.sealAndKeep((opts.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()))())).body.at;
     const run = { appended, treeSize: ol.log.session.size(), checkpointAt };
-    fs2.writeFileSync(path3.join(home, "receipts", "last-run.json"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), ...run }) + "\n", { mode: 384 });
+    fs2.writeFileSync(path4.join(home, "receipts", "last-run.json"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), ...run }) + "\n", { mode: 384 });
     return run;
   } finally {
     ol.close();
   }
 }
 function receiptCoverage(vault, home = archiveHome()) {
-  const versions = fs2.existsSync(path3.join(vault, "manifest.jsonl")) ? readManifest(vault).length : 0;
+  const versions = fs2.existsSync(path4.join(vault, "manifest.jsonl")) ? readManifest(vault).length : 0;
   let withReceipt = 0, lastSigned = null;
   try {
-    for (const d of fs2.readdirSync(path3.join(home, "receipts"))) {
-      const cps = readJsonl(path3.join(home, "receipts", d, "checkpoints.jsonl"));
+    for (const d of fs2.readdirSync(path4.join(home, "receipts"))) {
+      const cps = readJsonl(path4.join(home, "receipts", d, "checkpoints.jsonl"));
       const last = cps.at(-1);
       if (last && last.body.tree_size >= withReceipt) {
         withReceipt = last.body.tree_size;
@@ -1220,14 +1221,14 @@ ${msgs}
 import { createPublicKey, generateKeyPairSync, sign as nodeSign, createPrivateKey } from "crypto";
 import * as fs4 from "fs";
 import * as os2 from "os";
-import * as path5 from "path";
+import * as path6 from "path";
 
 // src/device-signer.ts
 import { execFileSync as execFileSync2 } from "child_process";
 import { randomBytes as randomBytes3, createHash as createHash3 } from "crypto";
 import { createRequire as createRequire3 } from "module";
 import * as fs3 from "fs";
-import * as path4 from "path";
+import * as path5 from "path";
 import { fileURLToPath } from "url";
 var DEVICE_KEY_LABEL = "global.rootz.archive-free.device.v1";
 var DEVICE_ISS = "archive-free";
@@ -1247,9 +1248,9 @@ function jktP256(jwk) {
 }
 function defaultHelperPath() {
   if (process.env.ROOTZ_SE_HELPER) return process.env.ROOTZ_SE_HELPER;
-  const here = path4.dirname(fileURLToPath(import.meta.url));
-  for (const c of [path4.join(here, "..", "native", "rootz-se-helper"), path4.join(here, "rootz-se-helper")]) if (fs3.existsSync(c)) return c;
-  return path4.join(here, "..", "native", "rootz-se-helper");
+  const here = path5.dirname(fileURLToPath(import.meta.url));
+  for (const c of [path5.join(here, "..", "native", "rootz-se-helper"), path5.join(here, "rootz-se-helper")]) if (fs3.existsSync(c)) return c;
+  return path5.join(here, "..", "native", "rootz-se-helper");
 }
 function helper(helperPath, args) {
   const out = execFileSync2(helperPath, args, { timeout: 3e4, encoding: "utf-8" });
@@ -1302,15 +1303,15 @@ var SecureEnclaveDeviceKey = class {
 };
 
 // src/device-key.ts
-var archiveHome2 = () => process.env.ROOTZ_ARCHIVE_HOME || path5.join(os2.homedir(), ".rootz-archive");
+var archiveHome2 = () => process.env.ROOTZ_ARCHIVE_HOME || path6.join(os2.homedir(), ".rootz-archive");
 var FileDeviceKey = class {
   binding = "none";
   priv;
   kid;
-  constructor(file = path5.join(archiveHome2(), "device-key.json")) {
+  constructor(file = path6.join(archiveHome2(), "device-key.json")) {
     if (!fs4.existsSync(file)) {
       const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-      fs4.mkdirSync(path5.dirname(file), { recursive: true, mode: 448 });
+      fs4.mkdirSync(path6.dirname(file), { recursive: true, mode: 448 });
       const tmp = `${file}.tmp-${process.pid}`;
       fs4.writeFileSync(tmp, JSON.stringify({ kind: "rootz-archive.device-key.v1", created: (/* @__PURE__ */ new Date()).toISOString(), jwk: privateKey.export({ format: "jwk" }) }), { mode: 384 });
       ownerOnlyWindows(tmp);
@@ -1464,8 +1465,8 @@ function inventoryMarkdown(inv, jsonlName) {
 }
 
 // src/share.ts
-var archiveHome3 = () => process.env.ROOTZ_ARCHIVE_HOME || path6.join(os3.homedir(), ".rootz-archive");
-var sid2 = (rec) => path6.basename(rec.path, ".jsonl");
+var archiveHome3 = () => process.env.ROOTZ_ARCHIVE_HOME || path7.join(os3.homedir(), ".rootz-archive");
+var sid2 = (rec) => path7.basename(rec.path, ".jsonl");
 function findSession(records, which, projectSlug) {
   const t = records.filter((r) => r.kind === "transcript" && isClaudeCode(r));
   const pool = which === "latest" ? projectSlug ? t.filter((r) => r.path.startsWith(`projects/${projectSlug}/`)) : t : t.filter((r) => sid2(r) === which);
@@ -1473,7 +1474,7 @@ function findSession(records, which, projectSlug) {
 }
 function authorityFor(kid, home) {
   try {
-    const a = JSON.parse(fs5.readFileSync(path6.join(home, "authority.json"), "utf-8"));
+    const a = JSON.parse(fs5.readFileSync(path7.join(home, "authority.json"), "utf-8"));
     if (a && Array.isArray(a.hops) && a.hops.length && a.hops[a.hops.length - 1].to === kid && typeof a.root === "string") return { evidence: a, named: true };
   } catch {
   }
@@ -1566,13 +1567,13 @@ async function shareSession(opts) {
   const sig = verifyProof(receipt.checkpoint.body, receipt.checkpoint.proofs[0], { at: receipt.checkpoint.body.at, publishedKeys: keys, pinnedKid: key.kid });
   if (!sig.valid) throw new Error(`self-check failed: checkpoint signature (${sig.reasons.join(", ")})`);
   const id = sid2(rec);
-  const base = path6.join(home, "shares", `${now.slice(0, 10)}-${id.slice(0, 8)}`);
+  const base = path7.join(home, "shares", `${now.slice(0, 10)}-${id.slice(0, 8)}`);
   let dir = base;
   for (let n = 2; fs5.existsSync(dir); n++) dir = `${base}-${n}`;
   fs5.mkdirSync(dir, { recursive: true, mode: 448 });
   ownerOnlyWindows(dir, true);
   const write = (name, data) => {
-    fs5.writeFileSync(path6.join(dir, name), data, { mode: 384 });
+    fs5.writeFileSync(path7.join(dir, name), data, { mode: 384 });
     return name;
   };
   const inv = inventory(bytes);

@@ -5,7 +5,7 @@ import {
   receiptCoverage,
   recordCaptures,
   shareSession
-} from "./chunks/chunk-WZGOQ67X.mjs";
+} from "./chunks/chunk-6WKSUZX5.mjs";
 import {
   LICENCE_VERSION,
   LocalArchive,
@@ -19,8 +19,9 @@ import {
   projectSlug,
   readSettings,
   writeSettings
-} from "./chunks/chunk-6HL3TRQA.mjs";
+} from "./chunks/chunk-RLHDDPIZ.mjs";
 import {
+  acquireRunLock,
   claudeCodeSource,
   defaultVaultDir,
   health,
@@ -33,7 +34,7 @@ import {
   walkFiles,
   writeHeartbeat,
   writeVerifyMark
-} from "./chunks/chunk-T47AN4GV.mjs";
+} from "./chunks/chunk-Y4SQ3EGC.mjs";
 import "./chunks/chunk-E6VJ2V3Q.mjs";
 import "./chunks/chunk-4TWFJUN4.mjs";
 
@@ -495,6 +496,15 @@ async function capture() {
   }
   const r = snapshot([claudeCodeSource(void 0, st.excludeProjects), ...declared], vault);
   if (r.errors.includes("another snapshot is running")) return { skipped: true };
+  const release = acquireRunLock(vault);
+  if (!release) return { skipped: true };
+  try {
+    return await indexAndVerify(st, r);
+  } finally {
+    release();
+  }
+}
+async function indexAndVerify(st, r) {
   const archive = await LocalArchive.open(defaultDataDir());
   try {
     const idx = await archive.indexProjects({ excludeProjects: st.excludeProjects });

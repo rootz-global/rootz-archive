@@ -187,6 +187,71 @@ function snapshot(sources, vault = defaultVaultDir(), now = () => /* @__PURE__ *
   }
   return res;
 }
+var RUN_LOCK_STALE_MS = 3 * 36e5;
+var runLockPath = (vault) => path.join(vault, ".run.lock");
+function runInProgress(vault = defaultVaultDir(), staleMs = RUN_LOCK_STALE_MS) {
+  const p = runLockPath(vault);
+  let age;
+  try {
+    age = Date.now() - fs.statSync(p).mtimeMs;
+  } catch {
+    return false;
+  }
+  let pid = 0;
+  try {
+    pid = Number(JSON.parse(fs.readFileSync(p, "utf-8")).pid) || 0;
+  } catch {
+  }
+  return (pid ? processAlive(pid) : age < 6e4) && age < staleMs;
+}
+function acquireRunLock(vault = defaultVaultDir(), staleMs = RUN_LOCK_STALE_MS) {
+  const p = runLockPath(vault);
+  const mine = JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString(), id: crypto.randomUUID() });
+  const read = (f = p) => {
+    try {
+      return fs.readFileSync(f, "utf-8");
+    } catch {
+      return null;
+    }
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fs.writeFileSync(p, mine, { flag: "wx", mode: 384 });
+      return () => {
+        if (read() === mine) fs.rmSync(p, { force: true });
+      };
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+    const judged = read();
+    if (judged === null) continue;
+    if (runInProgress(vault, staleMs)) return null;
+    const aside = `${p}.${process.pid}.${crypto.randomUUID()}`;
+    try {
+      fs.renameSync(p, aside);
+    } catch {
+      continue;
+    }
+    if (read(aside) !== judged) {
+      try {
+        fs.linkSync(aside, p);
+      } catch {
+      }
+      fs.rmSync(aside, { force: true });
+      return null;
+    }
+    fs.rmSync(aside, { force: true });
+  }
+  return null;
+}
+function processAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
 function reconstruct(vault, rec, bySha) {
   const parts = [];
   let r = rec;
@@ -205,12 +270,49 @@ function verify(vault = defaultVaultDir()) {
   const recs = readManifest(vault);
   const bySha = /* @__PURE__ */ new Map();
   for (const r of recs) bySha.set(r.sha256, r);
+  const derived = /* @__PURE__ */ new Map();
+  const derive = (rec) => {
+    const todo = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (let r = rec; r && !derived.has(r); r = r.base ? bySha.get(r.base) : void 0) {
+      if (seen.has(r)) {
+        derived.set(r, new Error("tail chain is cyclic"));
+        break;
+      }
+      seen.add(r);
+      todo.push(r);
+    }
+    for (const r of todo.reverse()) {
+      if (derived.has(r)) continue;
+      try {
+        let hash = crypto.createHash("sha256");
+        let size = 0;
+        if (r.base) {
+          const next = bySha.get(r.base);
+          if (!next) throw new Error(`missing base version ${r.base}`);
+          if (next.size !== r.baseSize) throw new Error(`base size mismatch for ${r.path}`);
+          const b = derived.get(next);
+          if (b instanceof Error) throw b;
+          hash = b.hash.copy();
+          size = b.size;
+        }
+        const tail = readBlob(vault, r.blob);
+        hash.update(tail);
+        derived.set(r, { hash, size: size + tail.length });
+      } catch (e) {
+        derived.set(r, e);
+      }
+    }
+    const d = derived.get(rec);
+    if (d instanceof Error) throw d;
+    return d;
+  };
   const out = { records: recs.length, ok: 0, failures: [] };
   for (const r of recs) {
     try {
-      const bytes = reconstruct(vault, r, bySha);
-      if (bytes.length !== r.size) throw new Error(`size ${bytes.length} != recorded ${r.size}`);
-      if (sha(bytes) !== r.sha256) throw new Error("sha256 mismatch");
+      const d = derive(r);
+      if (d.size !== r.size) throw new Error(`size ${d.size} != recorded ${r.size}`);
+      if (d.hash.copy().digest("hex") !== r.sha256) throw new Error("sha256 mismatch");
       out.ok++;
     } catch (e) {
       out.failures.push({ path: r.path, sha256: r.sha256, error: e.message });
@@ -276,6 +378,8 @@ export {
   walkFiles,
   readManifest,
   snapshot,
+  runInProgress,
+  acquireRunLock,
   reconstruct,
   verify,
   writeHeartbeat,

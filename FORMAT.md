@@ -10,6 +10,7 @@ Software.
 | `manifest.jsonl` | **JSON Lines**, one record per captured version of a file, append-only. |
 | `state.json` | Cache of the last version per file. It can be rebuilt from the manifest. |
 | `heartbeat.json`, `last-verify.json` | Status of the last capture and the last integrity check. |
+| `.lock`, `.run.lock` | Present only while a capture is copying, or is indexing and checking. |
 
 A manifest record (`scheme: "rootz-archive-vault/1"`):
 ```json

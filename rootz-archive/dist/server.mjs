@@ -10,13 +10,14 @@ import {
   nodeOk,
   notAcceptedMessage,
   readSettings
-} from "./chunks/chunk-6HL3TRQA.mjs";
+} from "./chunks/chunk-RLHDDPIZ.mjs";
 import {
   defaultVaultDir,
   health,
   isClaudeCode,
-  readManifest
-} from "./chunks/chunk-T47AN4GV.mjs";
+  readManifest,
+  runInProgress
+} from "./chunks/chunk-Y4SQ3EGC.mjs";
 import "./chunks/chunk-E6VJ2V3Q.mjs";
 import {
   McpServer,
@@ -120,7 +121,7 @@ function createServer(source) {
       limit: external_exports.number().optional().describe("Max results (default 10)")
     }
   }, async ({ query, role, projectSlug, limit }) => {
-    const sy = archive.search.sync({ budgetMs: 4e3 });
+    const sy = archive.search.sync({ budgetMs: runInProgress() ? -1 : 4e3 });
     const rebuilding = sy.pending > 0 ? `
 
 (The search index is still being rebuilt: ${sy.pending.toLocaleString("en-US")} conversations to go, newest done first, so older ones may be missing. The background capture finishes it.)` : "";
@@ -392,7 +393,7 @@ ${h.details.map((d) => `- ${d}`).join("\n")}`, h.state === "red");
   }, async (a) => {
     const id = resolveSessionId(a);
     if (!id) return text("Which conversation? Give a sessionId, or a sessionNumber from list_past_sessions.", true);
-    const { shareSession } = await import("./chunks/share-H6GYUWK6.mjs");
+    const { shareSession } = await import("./chunks/share-CR2VCUYD.mjs");
     try {
       const r = await shareSession({ session: id, transcript: async (sid) => archive.getTranscript(sid) });
       return text(`Share ready, on this computer only. The ONE file to send: \`${r.dir}/${r.shareFile}\` (${r.bytes.toLocaleString("en-US")} bytes of conversation).
