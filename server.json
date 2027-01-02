@@ -3,7 +3,7 @@
   "name": "global.rootz/archive",
   "title": "Rootz Archive",
   "description": "Search your Claude Code history, kept on your computer with receipts. Capture: Rootz Archive plugin.",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "websiteUrl": "https://archive.rootz.global",
   "repository": {
     "url": "https://github.com/rootz-global/rootz-archive",
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/rootz-global/rootz-archive/releases/download/v0.9.2/rootz-archive-0.9.2.mcpb",
-      "fileSha256": "e1f56208e6c8186b23c75e107d1d95721ff3a328ab15333b5b3e9a5c8aab01ba",
+      "identifier": "https://github.com/rootz-global/rootz-archive/releases/download/v0.9.3/rootz-archive-0.9.3.mcpb",
+      "fileSha256": "118df2439cebd40665694134235b30031c7f07cccce0fadf423be903542e1c20",
       "transport": {
         "type": "stdio"
       }
