@@ -19,7 +19,7 @@ import {
   projectSlug,
   readSettings,
   writeSettings
-} from "./chunks/chunk-RLHDDPIZ.mjs";
+} from "./chunks/chunk-N5QK5FIU.mjs";
 import {
   acquireRunLock,
   claudeCodeSource,
